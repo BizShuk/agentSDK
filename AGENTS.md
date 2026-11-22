@@ -101,6 +101,7 @@ agentsdk/
 │   ├── pricing/                      # OpenRouter pricing snapshot、exact decimal cost estimate 與 refresh flow
 │   ├── capability.go                 # model/image/video/music/audio capability discovery + typed unsupported error
 │   ├── model.go                      # provider-owned ModelSpec / ModelLister + directional Modality vocabulary
+│   ├── model_catalog.go              # Entry.ListModels：live-first catalog + static fallback / capability 補齊
 │   ├── image.go / video.go / music.go / speech.go / transcribe.go / error.go # media contracts、request/result、auth wrappers、structured API error
 │   ├── live.go / translate.go        # realtime session（LiveConnector/LiveSession/LiveEvent）與 translation（Translator + optional TranslateStreamer）contracts
 │   ├── registry.go                   # Entry 是 name / metadata / static catalog / factories 的唯一真相 + DEFAULT_NAME
@@ -247,8 +248,10 @@ observability 都在此。
   SDK 與 `agent` composition 都不擁有 terminal presentation。
 - `provider.Entry` 是 discovery/config 的唯一 owner；每個 `register.go` 在 Entry literal
   宣告 `Name`、`Metadata`、`Catalog`、`New` 與 optional `NewImage` / `NewVideo` /
-  `NewMusic`。Static fallback
-  讀 `Entry.Catalog`，live path 才使用 `provider.ModelLister`。
+  `NewMusic`。Model discovery 一律走 `Entry.ListModels`：live `provider.ModelLister`
+  優先，client 建不起來或 live 失敗才整份 fallback `Entry.Catalog`；live 成功時，
+  live listing 未涵蓋的 capability（例如 MiniMax 只列 chat）由 `Entry.Catalog` 補齊。
+  `benchmark/gen` 刻意只讀 `Entry.Catalog`，讓產生結果可重現。
 - `provider.Decorator` 定義在 provider layer 並於每個 request 解析 `core.Auth`，
   讓 OAuth refresh 可涵蓋 retry/SSE reconnect 而不重建 adapter。只有
   `provider/credential` 可 import `github.com/bizshuk/auth`；其 Source/Login wiring

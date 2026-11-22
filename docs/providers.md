@@ -253,4 +253,6 @@ chat adapter 可把 `PART_KIND_IMAGE` 編碼成各家 wire 形狀；個別 model
 除 codex 外的 chat adapter 皆實作 optional `provider.ModelLister`（ElevenLabs 掛在
 `*SpeechProvider` 上；antigravity 走 `/v1internal:fetchAvailableModels`）。沒有
 live lister 的 provider 讀 static `Entry.Catalog`。已知 live ID 會保留 bundled
-`ModelSpec` 的 capability 與 directional modalities；未知 ID 不以名稱猜測 metadata。
+`ModelSpec` 的 capability 與 directional modalities；未知 ID 不以名稱猜測 metadata，
+只由 `Entry.ListModels` 繼承列出它的 surface capability（chat lister 列出的新 ID 標為
+chat）。live listing 未涵蓋的 capability 由 bundled catalog 補回。

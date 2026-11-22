@@ -9,6 +9,12 @@
 
 ## 2026-11-22
 
+### Live-first model catalog
+
+- `provider.Entry.ListModels` 擁有 live-first / static-fallback 規則；`--list-models`
+  與 wizard（互動 terminal）共用。live 未涵蓋的 capability 由 `Entry.Catalog` 補齊，
+  未知 live ID 繼承 listing surface 的 capability。
+
 ### MiniMax video v2 (H3) task API
 
 - `provider.VideoGenerator` 改為 task 介面：`CreateVideo` / `EnhanceVideoPrompt` /

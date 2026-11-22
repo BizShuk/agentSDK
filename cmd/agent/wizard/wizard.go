@@ -2,15 +2,21 @@ package wizard
 
 import (
 	"bufio"
+	"context"
 	"fmt"
 	"io"
 	"slices"
+	"time"
 
 	"github.com/bizshuk/agentsdk/agent"
 	"github.com/bizshuk/agentsdk/agent/spec"
 	"github.com/bizshuk/agentsdk/provider"
 	"github.com/bizshuk/agentsdk/utils/agentconfig"
 )
+
+// CATALOG_TIMEOUT bounds the live model listing behind the model stage; past
+// it the wizard offers the bundled catalog instead of stalling the prompt.
+const CATALOG_TIMEOUT = 5 * time.Second
 
 // wizard carries the prompt loop's I/O and the non-interactive switch.
 type wizard struct {
@@ -45,13 +51,8 @@ func (w *wizard) run(cfg agent.Config) (agent.Config, error) {
 	// Naming the vendor here too would be a second source of truth.
 	cfg.Model.Provider = w.choose("provider", providerChoices(provider.Entries()), cfg.Model.Provider)
 
-	if specs, ok := provider.Catalog(cfg.Model.Provider); ok {
-		modelChoices := catalogChoices(specs)
-		if len(modelChoices) > 0 {
-			cfg.Model.Name = w.choose("model id", modelChoices, cfg.Model.Name)
-		} else {
-			cfg.Model.Name = w.ask("model id (empty = the adapter's flagship default)", cfg.Model.Name)
-		}
+	if modelChoices := w.modelChoices(cfg.Model.Provider); len(modelChoices) > 1 {
+		cfg.Model.Name = w.choose("model id", modelChoices, cfg.Model.Name)
 	} else {
 		cfg.Model.Name = w.ask("model id (empty = the adapter's flagship default)", cfg.Model.Name)
 	}
@@ -150,4 +151,29 @@ func (w *wizard) run(cfg agent.Config) (agent.Config, error) {
 		fmt.Fprintln(w.out, string(body))
 	}
 	return cfg, nil
+}
+
+// modelChoices offers the provider's live catalog on an interactive
+// terminal, falling back to the bundled one (provider.Entry.ListModels). It returns only the "(default)"
+// choice when the provider is unknown or lists no chat model.
+func (w *wizard) modelChoices(name string) []spec.Choice {
+	entry, ok := provider.Lookup(name)
+	if !ok {
+		return nil
+	}
+	if w.yes || !w.isTTY {
+		// -y takes the default and piped answers need a stable numbering,
+		// so scripted runs use the bundled list and stay offline.
+		if entry.Catalog == nil {
+			return nil
+		}
+		return catalogChoices(entry.Catalog())
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), CATALOG_TIMEOUT)
+	defer cancel()
+	catalog := entry.ListModels(ctx, provider.Options{})
+	if catalog.LiveErr != nil {
+		fmt.Fprintf(w.out, "  (live catalog unavailable, using bundled list: %v)\n", catalog.LiveErr)
+	}
+	return catalogChoices(catalog.Specs)
 }

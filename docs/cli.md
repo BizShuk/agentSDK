@@ -19,8 +19,10 @@ go run . provider --provider elevenlabs --type transcribe --audio-file ./clip.mp
 
 - `--type` 選 API surface（預設 `chat`）：`chat` / `image` / `music` / `speech` /
   `transcribe`。不支援的 provider 回 typed `provider.ErrUnsupportedCapability`。
-- `--list-models` 優先打 live `provider.ModelLister`，失敗才 fallback `Entry.Catalog`；
-  audio-only entry 改由 speech client 取得 lister。
+- `--list-models` 走 `provider.Entry.ListModels`：優先打 live `provider.ModelLister`，
+  失敗才 fallback `Entry.Catalog`（stderr 印出原因）；audio-only entry 改由 speech /
+  transcribe client 取得 lister。`wizard` 的 model 階段在互動 terminal 用同一規則，
+  `-y` 或 piped stdin 只用 bundled catalog 以保持離線與編號穩定。
 - catalog output 同時列出 model capabilities、input modalities 與 output modalities。
 - credential 由 env 提供，對應 env 名稱在 `--list` 的 `AUTH ENV` 欄。
 
