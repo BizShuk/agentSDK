@@ -25,20 +25,20 @@ func TestOverlayLive(t *testing.T) {
 		{ID: "image-1", Capabilities: []Capability{CAPABILITY_IMAGE}},
 	}
 
-	t.Run("live decides membership for the capabilities it reports", func(t *testing.T) {
+	t.Run("live ids come first and omitted static ids stay", func(t *testing.T) {
 		live := []ModelSpec{
 			{ID: "chat-kept", Capabilities: []Capability{CAPABILITY_CHAT}, Family: "kept"},
 			{ID: "chat-new"},
 		}
 		out := overlayLive(live, static, CAPABILITY_CHAT)
-		assert.Equal(t, []string{"chat-kept", "chat-new", "video-1", "image-1"}, specIDs(out))
+		assert.Equal(t, []string{"chat-kept", "chat-new", "chat-old", "video-1", "image-1"}, specIDs(out))
 		assert.Equal(t, []Capability{CAPABILITY_CHAT}, out[1].Capabilities, "unknown live id inherits the surface")
 	})
 
-	t.Run("covered capability drops stale static entries", func(t *testing.T) {
+	t.Run("same capability from live does not drop the bundled model", func(t *testing.T) {
 		live := []ModelSpec{{ID: "image-2", Capabilities: []Capability{CAPABILITY_IMAGE}}}
 		out := overlayLive(live, static, CAPABILITY_CHAT)
-		assert.Equal(t, []string{"image-2", "chat-old", "chat-kept", "video-1"}, specIDs(out))
+		assert.Equal(t, []string{"image-2", "chat-old", "chat-kept", "video-1", "image-1"}, specIDs(out))
 	})
 
 	t.Run("known id without capabilities stays without", func(t *testing.T) {
@@ -46,6 +46,13 @@ func TestOverlayLive(t *testing.T) {
 		out := overlayLive(live, static, CAPABILITY_CHAT)
 		require.NotEmpty(t, out)
 		assert.Empty(t, out[0].Capabilities)
+	})
+
+	t.Run("bare live id keeps the bundled spec", func(t *testing.T) {
+		live := []ModelSpec{{ID: "video-1"}}
+		out := overlayLive(live, static, CAPABILITY_CHAT)
+		require.NotEmpty(t, out)
+		assert.Equal(t, []Capability{CAPABILITY_VIDEO}, out[0].Capabilities)
 	})
 }
 

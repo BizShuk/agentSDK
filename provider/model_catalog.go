@@ -2,7 +2,6 @@ package provider
 
 import (
 	"context"
-	"slices"
 )
 
 // CatalogSource names where a ModelCatalog's specs came from.
@@ -22,19 +21,17 @@ type ModelCatalog struct {
 	LiveErr error
 }
 
-// ListModels returns the entry's model catalog, live first. The upstream
-// listing is authoritative for every capability it reports; the bundled
-// Entry.Catalog fills two gaps only:
+// ListModels returns the entry's model catalog. A live listing is merged
+// with the bundled Entry.Catalog; it does not replace it.
 //
-//   - the whole list, when no client can enumerate models, the client will
-//     not build (missing credential, bad base URL), or the live call fails;
-//   - capabilities the listing endpoint does not cover at all (MiniMax lists
-//     chat models only, so its image / video / speech specs come from the
-//     bundled catalog).
-//
-// A live id the bundled catalog does not know carries no capabilities from
-// the adapter; it inherits the capability of the surface that listed it so a
-// chat picker can still offer a newly published chat model.
+//   - live ids come first. A known id keeps the spec the lister returned
+//     (adapters already attach bundled metadata). An unknown id with no
+//     capabilities inherits the capability of the surface that listed it.
+//   - every bundled id the live list omitted is appended, including models
+//     on a capability the live list also reported. MiniMax /v1/models can
+//     name H3 and still leave Hailuo, image, and speech to the bundle.
+//   - the bundle is the whole list when no client can enumerate models, the
+//     client will not build, or the live call fails.
 func (e Entry) ListModels(ctx context.Context, o Options) ModelCatalog {
 	var static []ModelSpec
 	if e.Catalog != nil {
@@ -83,30 +80,29 @@ func (e Entry) openLister(o Options) (ModelLister, Capability, error) {
 	return lister, surface, nil
 }
 
-// overlayLive applies the two fill rules ListModels documents.
+// overlayLive unions the live listing with the bundled catalog. Live order
+// is kept, and bundled ids the listing omitted are appended. A live id never
+// removes a bundled id.
 func overlayLive(live, static []ModelSpec, surface Capability) []ModelSpec {
-	known := make(map[string]bool, len(static))
+	known := make(map[string]ModelSpec, len(static))
 	for _, spec := range static {
-		known[spec.ID] = true
+		known[spec.ID] = spec
 	}
 	out := make([]ModelSpec, 0, len(live)+len(static))
-	listed := make(map[string]bool, len(live))
-	covered := map[Capability]bool{}
+	listed := make(map[string]bool, len(live)+len(static))
 	for _, spec := range live {
-		if len(spec.Capabilities) == 0 && !known[spec.ID] {
-			spec.Capabilities = []Capability{surface}
+		if len(spec.Capabilities) == 0 {
+			if base, ok := known[spec.ID]; ok && len(base.Capabilities) > 0 {
+				spec = base
+			} else if _, ok := known[spec.ID]; !ok {
+				spec.Capabilities = []Capability{surface}
+			}
 		}
 		listed[spec.ID] = true
-		for _, capability := range spec.Capabilities {
-			covered[capability] = true
-		}
 		out = append(out, spec)
 	}
 	for _, spec := range static {
 		if listed[spec.ID] || len(spec.Capabilities) == 0 {
-			continue
-		}
-		if slices.ContainsFunc(spec.Capabilities, func(c Capability) bool { return covered[c] }) {
 			continue
 		}
 		out = append(out, spec)

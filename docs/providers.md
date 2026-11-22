@@ -145,7 +145,7 @@ chat surface 無法表達的欄位一律`明確拒收`不靜默忽略，`Subject
 | ------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------- |
 | Chat    | HTTP + SSE；vision 以 content blocks 編碼                                                                          | `MINIMAX_BASE_URL`        |
 | Image   | H3：無 reference 打 `/v1/images/generations`，有 `SubjectReferences` 打 `/v1/images/edits`（JSON `images[{image_url}]`）；預設 `MiniMax-H3-Image`；`Size` 收 `W:H`（→ `aspect_ratio`）或 `WxH`／`auto`；`area`／`disable_prompt_enhanced` 走 `Extra`；不重試（非 idempotent），逾時 11 分 | `MINIMAX_IMAGE_BASE_URL`  |
-| Video   | v2 task API：create / prompt enhance (H3-Context-IR) / regeneration / query / list / delete；預設 `MiniMax-H3` 768P 5s | `MINIMAX_VIDEO_BASE_URL`  |
+| Video   | H3 走 v2 task API（create / prompt enhance / regeneration / query / list / delete，預設 `MiniMax-H3` 768P 5s）。Hailuo / S2V 走 legacy `/v1/video_generation`（訂閱方案，預設 768P 6s）；query 在 v2 找不到 task 時改查 v1，並用 `/v1/files/retrieve` 換成下載連結 | `MINIMAX_VIDEO_BASE_URL`  |
 | Music   | non-streaming text-to-music / cover；request validation、bounded response/error、typed API error                   | `MINIMAX_MUSIC_BASE_URL`  |
 | Speech  | `t2a_v2`（Bearer、hex 解碼、`extra_info` → `SpeechInfo`，預設 `speech-2.8-hd`）                                    | `MINIMAX_SPEECH_BASE_URL` |
 | Transcribe | `/v1/speech_to_text` multipart（預設 `asr-1.0`；一律 `verbose_json`，句級 `segments` + speaker 摺入 `Words`；`Language` 走 `language` header） | `MINIMAX_BASE_URL`（trim `/anthropic`） |
@@ -159,7 +159,7 @@ chat surface 無法表達的欄位一律`明確拒收`不靜默忽略，`Subject
   trim 不分 env 出處。
 - voice list 走 `POST /v1/get_voice`（僅 `voice_type` 一參數），search 與 page-size
   由 adapter local 補齊、pagination token 直接拒收。
-- video 走 v2 task API（MiniMax-H3 系列）：`/v2/video_generation` create + DELETE、`/v2/h3_context_ir`（結果是 `VideoTask.Prompt`）、`/v2/video_regeneration`（source task 或 `base_video` 二擇一）、`/v2/query/video_generation[/{id}]` query + list。`VideoInput{Kind, Role, URL}` 編成 `content[]`；text-only 未給 ratio 時補 `16:9`（v2 拒收 adaptive）。v2 錯誤碼藏在 message 尾 `(2013)`，`rest.go` 抽成 `APIError.Code`。v1 Hailuo / S2V 路徑已移除。
+- video 依 model 分流。H3 系列走 v2：`/v2/video_generation` create + DELETE、`/v2/h3_context_ir`（結果是 `VideoTask.Prompt`）、`/v2/video_regeneration`（source task 或 `base_video` 二擇一）、`/v2/query/video_generation[/{id}]` query + list。`VideoInput{Kind, Role, URL}` 編成 `content[]`；text-only 未給 ratio 時補 `16:9`（v2 拒收 adaptive）。v2 錯誤碼藏在 message 尾 `(2013)`，`rest.go` 抽成 `APIError.Code`。Hailuo-2.3 / Hailuo-02 / S2V-01（以及 T2V-01、I2V-01 系列）走 `/v1/video_generation`：圖片編成 `first_frame_image` / `last_frame_image` / `subject_reference`，不收 ratio、generate_audio、prompt_expansion、參考影片或音訊。`VideoTask` 先查 v2，遇到 404 或 `invalid task_id` 改查 `/v1/query/video_generation`，成功時再打 `/v1/files/retrieve` 填 `URL`。v1 沒有 list 與 delete。
 - Transcribe 只收 bytes（`Audio.URL` 明確拒收）；上限 50 MB / 500 秒於 adapter 先擋。
 - 新 REST surface（transcribe 以及之後的 voice / H3 image）共用 `rest.go`：同時解讀
   `base_resp.status_code != 0`（HTTP 200）與 OpenAI 形狀 `{"error":{...},"request_id"}`，

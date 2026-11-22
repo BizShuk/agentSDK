@@ -73,6 +73,25 @@ func DefaultCatalog() []provider.ModelSpec {
 			InputModalities:  []provider.Modality{provider.MODALITY_TEXT, provider.MODALITY_IMAGE, provider.MODALITY_VIDEO, provider.MODALITY_AUDIO},
 			OutputModalities: []provider.Modality{provider.MODALITY_VIDEO}},
 
+		// Legacy video on /v1/video_generation. Subscription plans (Token Plan,
+		// M Plan Go) can call these and cannot call the H3 v2 API.
+		{ID: "MiniMax-Hailuo-2.3", Family: "MiniMax-Hailuo",
+			Capabilities:     []provider.Capability{provider.CAPABILITY_VIDEO},
+			InputModalities:  []provider.Modality{provider.MODALITY_TEXT, provider.MODALITY_IMAGE},
+			OutputModalities: []provider.Modality{provider.MODALITY_VIDEO}},
+		{ID: "MiniMax-Hailuo-2.3-Fast", Family: "MiniMax-Hailuo",
+			Capabilities:     []provider.Capability{provider.CAPABILITY_VIDEO},
+			InputModalities:  []provider.Modality{provider.MODALITY_TEXT, provider.MODALITY_IMAGE},
+			OutputModalities: []provider.Modality{provider.MODALITY_VIDEO}},
+		{ID: "MiniMax-Hailuo-02", Family: "MiniMax-Hailuo",
+			Capabilities:     []provider.Capability{provider.CAPABILITY_VIDEO},
+			InputModalities:  []provider.Modality{provider.MODALITY_TEXT, provider.MODALITY_IMAGE},
+			OutputModalities: []provider.Modality{provider.MODALITY_VIDEO}},
+		{ID: "S2V-01", Family: "S2V",
+			Capabilities:     []provider.Capability{provider.CAPABILITY_VIDEO},
+			InputModalities:  []provider.Modality{provider.MODALITY_TEXT, provider.MODALITY_IMAGE},
+			OutputModalities: []provider.Modality{provider.MODALITY_VIDEO}},
+
 		// music — music generation models reached through
 		// provider.MusicGenerator. music-cover conditions on reference
 		// audio; the text models are bounded by prompt/lyrics characters.

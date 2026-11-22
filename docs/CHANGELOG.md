@@ -12,8 +12,8 @@
 ### Live-first model catalog
 
 - `provider.Entry.ListModels` 擁有 live-first / static-fallback 規則；`--list-models`
-  與 wizard（互動 terminal）共用。live 未涵蓋的 capability 由 `Entry.Catalog` 補齊，
-  未知 live ID 繼承 listing surface 的 capability。
+  與 wizard（互動 terminal）共用。live 清單與 `Entry.Catalog` 取聯集, live 沒有的
+  bundled id 仍保留; 未知 live ID 繼承 listing surface 的 capability。
 
 ### 預設 model 與 static catalog 更新
 
@@ -37,6 +37,11 @@
 - MiniMax adapter 改打 `/v2/*`，v1 Hailuo-2.3 / Hailuo-02 / S2V-01 路徑與 catalog 移除，
   catalog 改列 `MiniMax-H3`、`-Highspeed`、`-Lite`、`-Max`。
 - `rest.go` 從 v2 錯誤 message 尾 `(NNNN)` 抽出 vendor code。
+
+### MiniMax video v1 與 v2 並存
+
+- 訂閱方案不能呼叫 H3。`MiniMax-Hailuo-2.3`、`-2.3-Fast`、`-02`、`S2V-01`（以及 T2V-01、I2V-01 系列）改走 `/v1/video_generation`；空 model 與 H3 系列維持 `/v2`。
+- `VideoTask` 先查 v2，task 不存在時改查 v1，並把 `file_id` 換成下載 URL。v1 沒有 prompt 強化、重新生成、列表與刪除。
 
 ## 2026-08-07
 

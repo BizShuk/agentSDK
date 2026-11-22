@@ -58,10 +58,15 @@ func (*VideoProvider) MaxPromptLength() int {
 	return videoPromptLimit
 }
 
-// CreateVideo starts one /v2/video_generation task.
+// CreateVideo starts one video task. Hailuo / S2V models use the legacy
+// /v1/video_generation API (subscription plans). Every other model, including
+// the empty default, uses the H3 /v2 API.
 func (p *VideoProvider) CreateVideo(ctx context.Context, req provider.VideoRequest) (string, error) {
 	if err := req.Validate(); err != nil {
 		return "", err
+	}
+	if legacyVideoModel(req.Model) {
+		return p.createLegacyVideo(ctx, req)
 	}
 	if err := p.checkPrompt(req.Prompt); err != nil {
 		return "", err
@@ -83,6 +88,9 @@ func (p *VideoProvider) CreateVideo(ctx context.Context, req provider.VideoReque
 
 // EnhanceVideoPrompt starts one /v2/h3_context_ir task.
 func (p *VideoProvider) EnhanceVideoPrompt(ctx context.Context, req provider.VideoPromptRequest) (string, error) {
+	if legacyVideoModel(req.Model) {
+		return "", fmt.Errorf("minimax video v1 does not support prompt enhancement")
+	}
 	if err := req.Validate(); err != nil {
 		return "", err
 	}
@@ -103,6 +111,9 @@ func (p *VideoProvider) EnhanceVideoPrompt(ctx context.Context, req provider.Vid
 // prompt is the final model prompt of the source clip, so it is bounded by
 // the endpoint's own 40000-character limit rather than MaxPromptLength.
 func (p *VideoProvider) RegenerateVideo(ctx context.Context, req provider.VideoRegenerateRequest) (string, error) {
+	if legacyVideoModel(req.Model) {
+		return "", fmt.Errorf("minimax video v1 does not support regeneration")
+	}
 	if err := req.Validate(); err != nil {
 		return "", err
 	}
@@ -132,6 +143,9 @@ func (p *VideoProvider) VideoTask(ctx context.Context, req provider.VideoTaskReq
 	raw, err := p.rest.call(ctx, auth, "video query", http.MethodGet,
 		videoQueryPath+"/"+url.PathEscape(req.TaskID), maxVideoResponseBytes)
 	if err != nil {
+		if videoTaskMissing(err) {
+			return p.legacyVideoTask(ctx, auth, req.TaskID)
+		}
 		return provider.VideoTask{}, err
 	}
 	return decodeVideoTask(raw)
@@ -139,6 +153,9 @@ func (p *VideoProvider) VideoTask(ctx context.Context, req provider.VideoTaskReq
 
 // ListVideoTasks pages the last 7 days of tasks.
 func (p *VideoProvider) ListVideoTasks(ctx context.Context, req provider.VideoTaskListRequest) (provider.VideoTaskPage, error) {
+	if legacyVideoModel(req.Model) {
+		return provider.VideoTaskPage{}, fmt.Errorf("minimax video v1 does not support listing tasks; query by task id")
+	}
 	auth, err := p.credential(req.Auth)
 	if err != nil {
 		return provider.VideoTaskPage{}, err

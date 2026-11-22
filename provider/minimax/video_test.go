@@ -223,6 +223,98 @@ func TestVideoRequiresCredential(t *testing.T) {
 	assert.ErrorContains(t, err, "credential is required")
 }
 
+func TestCreateLegacyVideoUsesV1(t *testing.T) {
+	generator, calls := newVideoServer(t, map[string]string{
+		"POST /v1/video_generation": `{"task_id":"h-1"}`,
+	})
+	id, err := generator.CreateVideo(context.Background(), provider.VideoRequest{
+		Model: "MiniMax-Hailuo-2.3", Prompt: "a cat", Resolution: "1080P", Duration: 6,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, "h-1", id)
+	require.Len(t, *calls, 1)
+	assert.Equal(t, "/v1/video_generation", (*calls)[0].Path)
+	assert.Equal(t, "MiniMax-Hailuo-2.3", (*calls)[0].Body["model"])
+	assert.Equal(t, "1080P", (*calls)[0].Body["resolution"])
+	assert.EqualValues(t, 6, (*calls)[0].Body["duration"])
+	_, hasContent := (*calls)[0].Body["content"]
+	assert.False(t, hasContent)
+
+	generator, calls = newVideoServer(t, map[string]string{
+		"POST /v1/video_generation": `{"task_id":"h-2"}`,
+	})
+	_, err = generator.CreateVideo(context.Background(), provider.VideoRequest{
+		Model: "MiniMax-Hailuo-02", Prompt: "grow",
+		Inputs: []provider.VideoInput{
+			{Kind: provider.VIDEO_INPUT_IMAGE, Role: provider.VIDEO_ROLE_FIRST_FRAME, URL: "https://cdn/a.png"},
+			{Kind: provider.VIDEO_INPUT_IMAGE, Role: provider.VIDEO_ROLE_LAST_FRAME, URL: "https://cdn/b.png"},
+		},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, "https://cdn/a.png", (*calls)[0].Body["first_frame_image"])
+	assert.Equal(t, "https://cdn/b.png", (*calls)[0].Body["last_frame_image"])
+
+	generator, calls = newVideoServer(t, map[string]string{
+		"POST /v1/video_generation": `{"task_id":"h-3"}`,
+	})
+	_, err = generator.CreateVideo(context.Background(), provider.VideoRequest{
+		Model: "S2V-01", Prompt: "wink",
+		Inputs: []provider.VideoInput{
+			{Kind: provider.VIDEO_INPUT_IMAGE, Role: provider.VIDEO_ROLE_REFERENCE_IMAGE, URL: "https://cdn/face.png"},
+		},
+	})
+	require.NoError(t, err)
+	refs, _ := (*calls)[0].Body["subject_reference"].([]any)
+	require.Len(t, refs, 1)
+}
+
+func TestCreateLegacyVideoRejectsV2Fields(t *testing.T) {
+	generator, calls := newVideoServer(t, map[string]string{
+		"POST /v1/video_generation": `{"task_id":"h-1"}`,
+	})
+	_, err := generator.CreateVideo(context.Background(), provider.VideoRequest{
+		Model: "MiniMax-Hailuo-2.3", Prompt: "x", Ratio: "16:9",
+	})
+	assert.ErrorContains(t, err, "v2 API")
+	assert.Empty(t, *calls)
+
+	_, err = generator.EnhanceVideoPrompt(context.Background(), provider.VideoPromptRequest{
+		Model: "MiniMax-Hailuo-02", Prompt: "x",
+	})
+	assert.ErrorContains(t, err, "prompt enhancement")
+	_, err = generator.ListVideoTasks(context.Background(), provider.VideoTaskListRequest{Model: "S2V-01"})
+	assert.ErrorContains(t, err, "listing")
+}
+
+func TestVideoTaskFallsBackToLegacyQuery(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v2/query/video_generation/h-1":
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"type":"error","error":{"message":"invalid task_id","type":"invalid_request_error"},"request_id":"r"}`))
+		case "/v1/query/video_generation":
+			assert.Equal(t, "h-1", r.URL.Query().Get("task_id"))
+			_, _ = w.Write([]byte(`{"task_id":"h-1","status":"Success","file_id":"f-1","base_resp":{"status_code":0,"status_msg":"success"}}`))
+		case "/v1/files/retrieve":
+			assert.Equal(t, "f-1", r.URL.Query().Get("file_id"))
+			_, _ = w.Write([]byte(`{"file":{"download_url":"https://cdn/out.mp4"},"base_resp":{"status_code":0}}`))
+		default:
+			t.Errorf("unexpected %s %s", r.Method, r.URL.Path)
+			w.WriteHeader(http.StatusBadRequest)
+		}
+	}))
+	t.Cleanup(server.Close)
+	generator, err := minimax.NewVideo(provider.ResolvedConfig{
+		BaseURL: server.URL, Auth: core.Auth{Bearer: "k"},
+	})
+	require.NoError(t, err)
+	task, err := generator.VideoTask(context.Background(), provider.VideoTaskRequest{TaskID: "h-1"})
+	require.NoError(t, err)
+	assert.Equal(t, provider.VIDEO_STATUS_SUCCEEDED, task.Status)
+	assert.Equal(t, "https://cdn/out.mp4", task.URL)
+	assert.Equal(t, provider.VIDEO_TASK_GENERATION, task.Type)
+}
+
 func TestNewVideoUsesVideoSpecificBaseURLEnv(t *testing.T) {
 	var hit bool
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
