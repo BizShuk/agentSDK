@@ -7,10 +7,6 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
-	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -21,421 +17,225 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-var fakeMP4 = []byte{
-	0x00, 0x00, 0x00, 0x18,
-	'f', 't', 'y', 'p',
-	'i', 's', 'o', 'm',
+type videoCall struct {
+	Method string
+	Path   string
+	Query  string
+	Auth   string
+	Body   map[string]any
 }
 
-func TestVideoGeneratorEndToEndModes(t *testing.T) {
-	tests := []struct {
-		name      string
-		mode      provider.VideoMode
-		wantModel string
-		configure func(*provider.VideoRequest)
-		assert    func(*testing.T, map[string]any)
-	}{
-		{
-			name:      "text",
-			mode:      provider.VIDEO_MODE_TEXT,
-			wantModel: "MiniMax-Hailuo-2.3",
-		},
-		{
-			name:      "image",
-			mode:      provider.VIDEO_MODE_IMAGE,
-			wantModel: "MiniMax-Hailuo-2.3",
-			configure: func(req *provider.VideoRequest) {
-				req.FirstFrameURL = "https://example.test/first.png"
-			},
-			assert: func(t *testing.T, payload map[string]any) {
-				assert.Equal(t, "https://example.test/first.png", payload["first_frame_image"])
-			},
-		},
-		{
-			name:      "start and end",
-			mode:      provider.VIDEO_MODE_START_END,
-			wantModel: "MiniMax-Hailuo-02",
-			configure: func(req *provider.VideoRequest) {
-				req.FirstFrameURL = "https://example.test/young.png"
-				req.LastFrameURL = "https://example.test/old.png"
-			},
-			assert: func(t *testing.T, payload map[string]any) {
-				assert.Equal(t, "https://example.test/young.png", payload["first_frame_image"])
-				assert.Equal(t, "https://example.test/old.png", payload["last_frame_image"])
-			},
-		},
-		{
-			name:      "subject",
-			mode:      provider.VIDEO_MODE_SUBJECT,
-			wantModel: "S2V-01",
-			configure: func(req *provider.VideoRequest) {
-				req.SubjectImageURLs = []string{
-					"https://example.test/front.png",
-					"https://example.test/profile.png",
-				}
-			},
-			assert: func(t *testing.T, payload map[string]any) {
-				references, ok := payload["subject_reference"].([]any)
-				require.True(t, ok)
-				require.Len(t, references, 1)
-				reference, ok := references[0].(map[string]any)
-				require.True(t, ok)
-				assert.Equal(t, "character", reference["type"])
-				assert.Equal(t, []any{
-					"https://example.test/front.png",
-					"https://example.test/profile.png",
-				}, reference["image"])
-			},
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			var captured map[string]any
-			var server *httptest.Server
-			server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				assert.Equal(t, "Bearer test-key", r.Header.Get("Authorization"))
-				w.Header().Set("Content-Type", "application/json")
-
-				switch r.URL.Path {
-				case "/v1/video_generation":
-					require.NoError(t, json.NewDecoder(r.Body).Decode(&captured))
-					_, _ = io.WriteString(w, `{"task_id":"task-1","base_resp":{"status_code":0}}`)
-				case "/v1/query/video_generation":
-					assert.Equal(t, "task-1", r.URL.Query().Get("task_id"))
-					_, _ = io.WriteString(w, `{"status":"Success","file_id":"file-1","base_resp":{"status_code":0}}`)
-				case "/v1/files/retrieve":
-					assert.Equal(t, "file-1", r.URL.Query().Get("file_id"))
-					_ = json.NewEncoder(w).Encode(map[string]any{
-						"base_resp": map[string]any{"status_code": 0},
-						"file":      map[string]any{"download_url": server.URL + "/download"},
-					})
-				case "/download":
-					w.Header().Set("Content-Type", "video/mp4")
-					_, _ = w.Write(fakeMP4)
-				default:
-					http.NotFound(w, r)
-				}
-			}))
-			t.Cleanup(server.Close)
-
-			generator, err := minimax.NewVideo(provider.ResolvedConfig{
-				BaseURL: server.URL,
-				Auth:    core.Auth{APIKey: "test-key"},
-			})
-			require.NoError(t, err)
-
-			output := filepath.Join(t.TempDir(), tt.name+".mp4")
-			request := provider.VideoRequest{
-				Mode:         tt.mode,
-				Prompt:       "cinematic motion",
-				Duration:     6,
-				Resolution:   "1080P",
-				OutputPath:   output,
-				OutputFormat: "mp4",
-				PollInterval: time.Millisecond,
-			}
-			if tt.configure != nil {
-				tt.configure(&request)
-			}
-
-			result, err := generator.GenerateVideo(context.Background(), request)
-			require.NoError(t, err)
-			assert.Equal(t, output, result.Path)
-			assert.Equal(t, "cinematic motion", captured["prompt"])
-			assert.Equal(t, tt.wantModel, captured["model"])
-			assert.Equal(t, float64(6), captured["duration"])
-			assert.Equal(t, "1080P", captured["resolution"])
-			if tt.assert != nil {
-				tt.assert(t, captured)
-			}
-
-			got, err := os.ReadFile(output)
-			require.NoError(t, err)
-			assert.Equal(t, fakeMP4, got)
-		})
-	}
-}
-
-func TestVideoGeneratorPollsUntilSuccess(t *testing.T) {
-	var polls atomic.Int32
-	server := newVideoServer(t, func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case "/v1/query/video_generation":
-			if polls.Add(1) == 1 {
-				_, _ = io.WriteString(w, `{"status":"Processing","base_resp":{"status_code":0}}`)
-				return
-			}
-			_, _ = io.WriteString(w, `{"status":"Success","file_id":"file-1","base_resp":{"status_code":0}}`)
+// newVideoServer records every call and answers with the canned body for
+// "METHOD path"; anything else gets a v2 error envelope.
+func newVideoServer(t *testing.T, replies map[string]string) (*minimax.VideoProvider, *[]videoCall) {
+	t.Helper()
+	calls := &[]videoCall{}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		call := videoCall{Method: r.Method, Path: r.URL.Path, Query: r.URL.RawQuery, Auth: r.Header.Get("Authorization")}
+		if raw, _ := io.ReadAll(r.Body); len(raw) > 0 {
+			require.NoError(t, json.Unmarshal(raw, &call.Body))
 		}
-	})
-
-	generator, err := minimax.NewVideo(videoConfig(server.URL))
-	require.NoError(t, err)
-	_, err = generator.GenerateVideo(context.Background(), textVideoRequest(t, time.Millisecond))
-	require.NoError(t, err)
-	assert.GreaterOrEqual(t, polls.Load(), int32(2))
-}
-
-func TestVideoGeneratorReturnsTaskFailure(t *testing.T) {
-	server := newVideoServer(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/v1/query/video_generation" {
-			_, _ = io.WriteString(w, `{
-				"status":"Fail",
-				"error_message":"content blocked",
-				"base_resp":{"status_code":0}
-			}`)
+		*calls = append(*calls, call)
+		reply, ok := replies[r.Method+" "+r.URL.Path]
+		if !ok {
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = w.Write([]byte(`{"type":"error","error":{"type":"bad_request_error","message":"invalid params, content must include a non-empty text item (2013)","http_code":"400"},"request_id":"req-1"}`))
+			return
 		}
-	})
-
-	generator, err := minimax.NewVideo(videoConfig(server.URL))
-	require.NoError(t, err)
-	_, err = generator.GenerateVideo(context.Background(), textVideoRequest(t, time.Millisecond))
-	require.Error(t, err)
-	assert.ErrorIs(t, err, minimax.ErrVideoTaskFailed)
-	assert.Contains(t, err.Error(), "content blocked")
-}
-
-func TestVideoGeneratorReturnsAPIError(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = io.WriteString(w, `{
-			"task_id":"",
-			"base_resp":{"status_code":1004,"status_msg":"login failed"}
-		}`)
+		_, _ = w.Write([]byte(reply))
 	}))
 	t.Cleanup(server.Close)
-
-	generator, err := minimax.NewVideo(videoConfig(server.URL))
-	require.NoError(t, err)
-	_, err = generator.GenerateVideo(context.Background(), textVideoRequest(t, time.Millisecond))
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "code 1004")
-	assert.Contains(t, err.Error(), "login failed")
-}
-
-func TestVideoGeneratorRejectsEmptyTaskID(t *testing.T) {
-	server := newVideoServer(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/v1/video_generation" {
-			_, _ = io.WriteString(w, `{"base_resp":{"status_code":0}}`)
-		}
-	})
-
-	generator, err := minimax.NewVideo(videoConfig(server.URL))
-	require.NoError(t, err)
-	_, err = generator.GenerateVideo(context.Background(), textVideoRequest(t, time.Millisecond))
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "empty task id")
-}
-
-func TestVideoGeneratorReturnsHTTPError(t *testing.T) {
-	server := newVideoServer(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/v1/video_generation" {
-			http.Error(w, "upstream unavailable", http.StatusBadGateway)
-		}
-	})
-
-	generator, err := minimax.NewVideo(videoConfig(server.URL))
-	require.NoError(t, err)
-	_, err = generator.GenerateVideo(context.Background(), textVideoRequest(t, time.Millisecond))
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "status=502")
-	assert.Contains(t, err.Error(), "upstream unavailable")
-}
-
-func TestVideoGeneratorRetriesTransientPollingError(t *testing.T) {
-	var polls atomic.Int32
-	server := newVideoServer(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/v1/query/video_generation" && polls.Add(1) == 1 {
-			http.Error(w, "temporary", http.StatusServiceUnavailable)
-		}
-	})
-
-	generator, err := minimax.NewVideo(videoConfig(server.URL))
-	require.NoError(t, err)
-	_, err = generator.GenerateVideo(context.Background(), textVideoRequest(t, time.Millisecond))
-	require.NoError(t, err)
-	assert.GreaterOrEqual(t, polls.Load(), int32(2))
-}
-
-func TestVideoGeneratorRejectsMissingDownloadURL(t *testing.T) {
-	server := newVideoServer(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/v1/files/retrieve" {
-			_, _ = io.WriteString(w, `{"file":{},"base_resp":{"status_code":0}}`)
-		}
-	})
-
-	generator, err := minimax.NewVideo(videoConfig(server.URL))
-	require.NoError(t, err)
-	_, err = generator.GenerateVideo(context.Background(), textVideoRequest(t, time.Millisecond))
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "no download URL")
-}
-
-func TestVideoGeneratorRejectsEmptyDownloadedFile(t *testing.T) {
-	server := newVideoServer(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/download" {
-			w.WriteHeader(http.StatusNoContent)
-		}
-	})
-
-	generator, err := minimax.NewVideo(videoConfig(server.URL))
-	require.NoError(t, err)
-	_, err = generator.GenerateVideo(context.Background(), textVideoRequest(t, time.Millisecond))
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "output is empty")
-}
-
-func TestVideoGeneratorRejectsPromptOverLimit(t *testing.T) {
-	generator, err := minimax.NewVideo(videoConfig("https://example.invalid"))
-	require.NoError(t, err)
-	assert.Equal(t, 3000, generator.MaxPromptLength())
-
-	request := textVideoRequest(t, time.Millisecond)
-	request.Prompt = strings.Repeat("場", generator.MaxPromptLength()+1)
-	_, err = generator.GenerateVideo(context.Background(), request)
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "3000")
-}
-
-func TestVideoGeneratorRejectsUnsupportedFormat(t *testing.T) {
-	generator, err := minimax.NewVideo(videoConfig("https://example.invalid"))
-	require.NoError(t, err)
-
-	request := textVideoRequest(t, time.Millisecond)
-	request.OutputFormat = "webm"
-	_, err = generator.GenerateVideo(context.Background(), request)
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "webm")
-}
-
-func TestVideoGeneratorRejectsInvalidDownloadedFile(t *testing.T) {
-	server := newVideoServer(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/download" {
-			_, _ = io.WriteString(w, "not an mp4")
-		}
-	})
-
-	generator, err := minimax.NewVideo(videoConfig(server.URL))
-	require.NoError(t, err)
-	_, err = generator.GenerateVideo(context.Background(), textVideoRequest(t, time.Millisecond))
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "not an MP4")
-}
-
-func TestVideoGeneratorRequestAuthOverridesConstructionAuth(t *testing.T) {
-	server := newVideoServer(t, func(w http.ResponseWriter, r *http.Request) {
-		assert.Equal(t, "Bearer request-token", r.Header.Get("Authorization"))
-		assert.Equal(t, "request-trace", r.Header.Get("X-Trace-ID"))
-	})
-
 	generator, err := minimax.NewVideo(provider.ResolvedConfig{
-		BaseURL: server.URL,
-		Auth:    core.Auth{APIKey: "construction-key"},
+		BaseURL: server.URL + "/anthropic",
+		Auth:    core.Auth{Bearer: "construct"},
 	})
 	require.NoError(t, err)
-	request := textVideoRequest(t, time.Millisecond)
-	request.Auth = core.Auth{
-		Bearer: "request-token",
-		Headers: map[string]string{
-			"X-Trace-ID": "request-trace",
-		},
-	}
-	_, err = generator.GenerateVideo(context.Background(), request)
+	return generator, calls
+}
+
+func TestCreateVideoTextAppliesDefaults(t *testing.T) {
+	generator, calls := newVideoServer(t, map[string]string{"POST /v2/video_generation": `{"task_id":"t-1"}`})
+	id, err := generator.CreateVideo(context.Background(), provider.VideoRequest{Prompt: "a cat surfing"})
 	require.NoError(t, err)
+	assert.Equal(t, "t-1", id)
+
+	require.Len(t, *calls, 1)
+	body := (*calls)[0].Body
+	assert.Equal(t, "Bearer construct", (*calls)[0].Auth)
+	assert.Equal(t, "MiniMax-H3", body["model"])
+	assert.Equal(t, "768P", body["resolution"])
+	assert.EqualValues(t, 5, body["duration"])
+	assert.Equal(t, "16:9", body["ratio"], "text-only cannot use adaptive")
+	assert.Equal(t, []any{map[string]any{"type": "text", "text": "a cat surfing"}}, body["content"])
+	assert.NotContains(t, body, "extra")
+	assert.NotContains(t, body, "generate_audio")
+}
+
+func TestCreateVideoReferenceContent(t *testing.T) {
+	generator, calls := newVideoServer(t, map[string]string{"POST /v2/video_generation": `{"task_id":"t-2"}`})
+	silent := false
+	_, err := generator.CreateVideo(context.Background(), provider.VideoRequest{
+		Model:           "MiniMax-H3-Max",
+		Prompt:          "dance",
+		Resolution:      "768P",
+		Duration:        8,
+		GenerateAudio:   &silent,
+		PromptExpansion: "quality",
+		Inputs: []provider.VideoInput{
+			{Kind: provider.VIDEO_INPUT_IMAGE, Role: provider.VIDEO_ROLE_REFERENCE_IMAGE, URL: "data:image/png;base64,AA=="},
+			{Kind: provider.VIDEO_INPUT_VIDEO, Role: provider.VIDEO_ROLE_REFERENCE_VIDEO, URL: "https://x/v.mp4"},
+			{Kind: provider.VIDEO_INPUT_AUDIO, Role: provider.VIDEO_ROLE_REFERENCE_AUDIO, URL: "mm_file://42"},
+		},
+		Auth: core.Auth{Bearer: "explicit"},
+	})
+	require.NoError(t, err)
+	call := (*calls)[0]
+	assert.Equal(t, "Bearer explicit", call.Auth)
+	assert.NotContains(t, call.Body, "ratio", "inputs keep the adaptive default")
+	assert.Equal(t, false, call.Body["generate_audio"])
+	assert.Equal(t, map[string]any{"prompt_expansion_mode": "quality"}, call.Body["extra"])
+	assert.Equal(t, []any{
+		map[string]any{"type": "text", "text": "dance"},
+		map[string]any{"type": "image_url", "role": "reference_image", "image_url": map[string]any{"url": "data:image/png;base64,AA=="}},
+		map[string]any{"type": "video_url", "role": "reference_video", "video_url": map[string]any{"url": "https://x/v.mp4"}},
+		map[string]any{"type": "audio_url", "role": "reference_audio", "audio_url": map[string]any{"url": "mm_file://42"}},
+	}, call.Body["content"])
+}
+
+func TestCreateVideoMapsV2Error(t *testing.T) {
+	generator, _ := newVideoServer(t, nil)
+	_, err := generator.CreateVideo(context.Background(), provider.VideoRequest{Prompt: "x"})
+	var apiErr *provider.APIError
+	require.True(t, errors.As(err, &apiErr), err)
+	assert.Equal(t, http.StatusBadRequest, apiErr.StatusCode)
+	assert.Equal(t, "2013", apiErr.Code)
+	assert.Equal(t, "bad_request_error", apiErr.Type)
+	assert.Equal(t, "invalid params, content must include a non-empty text item", apiErr.Message)
+	assert.Equal(t, "req-1", apiErr.RequestID)
+}
+
+func TestCreateVideoRejectsLongPrompt(t *testing.T) {
+	generator, calls := newVideoServer(t, nil)
+	long := make([]rune, 7001)
+	for i := range long {
+		long[i] = '字'
+	}
+	_, err := generator.CreateVideo(context.Background(), provider.VideoRequest{Prompt: string(long)})
+	assert.ErrorContains(t, err, "exceeds limit of 7000")
+	assert.Empty(t, *calls)
+}
+
+func TestEnhanceVideoPrompt(t *testing.T) {
+	generator, calls := newVideoServer(t, map[string]string{"POST /v2/h3_context_ir": `{"task_id":"ir-1"}`})
+	id, err := generator.EnhanceVideoPrompt(context.Background(), provider.VideoPromptRequest{Prompt: "storm", Duration: 6, Ratio: "9:16"})
+	require.NoError(t, err)
+	assert.Equal(t, "ir-1", id)
+	body := (*calls)[0].Body
+	assert.Equal(t, "MiniMax-H3", body["model"])
+	assert.EqualValues(t, 6, body["duration"])
+	assert.Equal(t, "9:16", body["ratio"])
+	assert.NotContains(t, body, "resolution")
+}
+
+func TestRegenerateVideoModes(t *testing.T) {
+	generator, calls := newVideoServer(t, map[string]string{"POST /v2/video_regeneration": `{"task_id":"rg-1"}`})
+	_, err := generator.RegenerateVideo(context.Background(), provider.VideoRegenerateRequest{SourceTaskID: "src-1"})
+	require.NoError(t, err)
+	_, err = generator.RegenerateVideo(context.Background(), provider.VideoRegenerateRequest{
+		Prompt:    "final prompt",
+		Watermark: true,
+		Inputs:    []provider.VideoInput{{Kind: provider.VIDEO_INPUT_VIDEO, Role: provider.VIDEO_ROLE_BASE_VIDEO, URL: "https://x/768.mp4"}},
+	})
+	require.NoError(t, err)
+
+	byTask := (*calls)[0].Body
+	assert.Equal(t, "src-1", byTask["source_task_id"])
+	assert.Equal(t, "2K", byTask["resolution"])
+	assert.NotContains(t, byTask, "content")
+
+	byVideo := (*calls)[1].Body
+	assert.NotContains(t, byVideo, "source_task_id")
+	assert.Equal(t, true, byVideo["aigc_watermark"])
+	assert.Len(t, byVideo["content"], 2)
+
+	_, err = generator.RegenerateVideo(context.Background(), provider.VideoRegenerateRequest{})
+	assert.Error(t, err)
+	assert.Len(t, *calls, 2)
+}
+
+func TestVideoTaskDecodesWrappedAndFlat(t *testing.T) {
+	wrapped := `{"task":{"id":"t-1","model":"MiniMax-H3","status":"succeeded","task_type":"generation","created_at":1785225940,"updated_at":1785226100,"resolution":"768P","duration":5,"ratio":"16:9","content":{"url":"https://cdn/x.mp4"},"usage":{"total_seconds":5,"output_seconds":5,"input_image_count":1}}}`
+	generator, calls := newVideoServer(t, map[string]string{
+		"GET /v2/query/video_generation/t-1": wrapped,
+		"GET /v2/query/video_generation/t-2": `{"id":"t-2","status":"failed","task_type":"h3_context_ir","error":{"code":"1026","message":"sensitive"}}`,
+	})
+	task, err := generator.VideoTask(context.Background(), provider.VideoTaskRequest{TaskID: "t-1"})
+	require.NoError(t, err)
+	assert.Equal(t, provider.VIDEO_STATUS_SUCCEEDED, task.Status)
+	assert.Equal(t, provider.VIDEO_TASK_GENERATION, task.Type)
+	assert.Equal(t, "https://cdn/x.mp4", task.URL)
+	assert.Equal(t, time.Unix(1785225940, 0).UTC(), task.CreatedAt)
+	assert.InDelta(t, 5, task.Usage.TotalSeconds, 0)
+	assert.Equal(t, 1, task.Usage.InputImageCount)
+	assert.Equal(t, http.MethodGet, (*calls)[0].Method)
+
+	failed, err := generator.VideoTask(context.Background(), provider.VideoTaskRequest{TaskID: "t-2"})
+	require.NoError(t, err)
+	assert.Equal(t, provider.VIDEO_STATUS_FAILED, failed.Status)
+	require.NotNil(t, failed.Error)
+	assert.Equal(t, "1026", failed.Error.Code)
+}
+
+func TestListVideoTasksEncodesFilters(t *testing.T) {
+	generator, calls := newVideoServer(t, map[string]string{
+		"GET /v2/query/video_generation": `{"items":[{"id":"a","status":"running"},{"id":"b","status":"queued"}],"total":42}`,
+	})
+	page, err := generator.ListVideoTasks(context.Background(), provider.VideoTaskListRequest{
+		Page: 2, PageSize: 10, Status: provider.VIDEO_STATUS_RUNNING, TaskIDs: []string{"a", "b"},
+		Model: "MiniMax-H3", Type: provider.VIDEO_TASK_REGENERATION,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, 42, page.Total)
+	require.Len(t, page.Items, 2)
+	assert.Equal(t, provider.VIDEO_STATUS_QUEUED, page.Items[1].Status)
+	assert.Equal(t,
+		"filter.model=MiniMax-H3&filter.status=running&filter.task_ids=a&filter.task_ids=b&filter.task_type=regeneration&page_num=2&page_size=10",
+		(*calls)[0].Query)
+}
+
+func TestDeleteVideoTask(t *testing.T) {
+	generator, calls := newVideoServer(t, map[string]string{
+		"DELETE /v2/video_generation/t-9": `{"task_id":"t-9","action":"cancelled","status":"cancelled"}`,
+	})
+	deletion, err := generator.DeleteVideoTask(context.Background(), provider.VideoTaskRequest{TaskID: "t-9"})
+	require.NoError(t, err)
+	assert.Equal(t, provider.VideoTaskDeletion{TaskID: "t-9", Action: "cancelled"}, deletion)
+	assert.Equal(t, http.MethodDelete, (*calls)[0].Method)
+
+	_, err = generator.DeleteVideoTask(context.Background(), provider.VideoTaskRequest{})
+	assert.Error(t, err)
+}
+
+func TestVideoRequiresCredential(t *testing.T) {
+	generator, err := minimax.NewVideo(provider.ResolvedConfig{BaseURL: "http://127.0.0.1:1"})
+	require.NoError(t, err)
+	_, err = generator.VideoTask(context.Background(), provider.VideoTaskRequest{TaskID: "t"})
+	assert.ErrorContains(t, err, "credential is required")
 }
 
 func TestNewVideoUsesVideoSpecificBaseURLEnv(t *testing.T) {
-	server := newVideoServer(t, nil)
-	env := map[string]string{
-		"MINIMAX_API_KEY":        "test-key",
-		"MINIMAX_BASE_URL":       "https://chat.example.invalid/anthropic",
-		"MINIMAX_VIDEO_BASE_URL": server.URL,
-	}
-	generator, err := provider.NewVideo("minimax", provider.Options{
-		LookupEnv: func(key string) string { return env[key] },
-	})
-	require.NoError(t, err)
-
-	_, err = generator.GenerateVideo(context.Background(), textVideoRequest(t, time.Millisecond))
-	require.NoError(t, err)
-}
-
-func TestVideoGeneratorPollingHonorsCancellation(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	server := newVideoServer(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/v1/query/video_generation" {
-			cancel()
-			_, _ = io.WriteString(w, `{"status":"Processing","base_resp":{"status_code":0}}`)
-		}
-	})
-
-	generator, err := minimax.NewVideo(videoConfig(server.URL))
-	require.NoError(t, err)
-	defer cancel()
-	_, err = generator.GenerateVideo(ctx, textVideoRequest(t, time.Millisecond))
-	require.Error(t, err)
-	assert.True(t, errors.Is(err, context.Canceled))
-	assert.ErrorIs(t, err, minimax.ErrVideoPollingCancelled)
-}
-
-func videoConfig(baseURL string) provider.ResolvedConfig {
-	return provider.ResolvedConfig{
-		BaseURL: baseURL,
-		Auth:    core.Auth{APIKey: "test-key"},
-	}
-}
-
-func textVideoRequest(t *testing.T, pollInterval time.Duration) provider.VideoRequest {
-	t.Helper()
-	return provider.VideoRequest{
-		Mode:         provider.VIDEO_MODE_TEXT,
-		Prompt:       "cinematic motion",
-		OutputPath:   filepath.Join(t.TempDir(), "output.mp4"),
-		OutputFormat: "mp4",
-		PollInterval: pollInterval,
-	}
-}
-
-func newVideoServer(
-	t *testing.T,
-	override func(http.ResponseWriter, *http.Request),
-) *httptest.Server {
-	t.Helper()
-
-	var server *httptest.Server
-	server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		if override != nil {
-			recorder := httptest.NewRecorder()
-			override(recorder, r)
-			if recorder.Body.Len() > 0 || recorder.Code != http.StatusOK {
-				for key, values := range recorder.Header() {
-					w.Header()[key] = values
-				}
-				w.WriteHeader(recorder.Code)
-				_, _ = w.Write(recorder.Body.Bytes())
-				return
-			}
-		}
-
-		switch r.URL.Path {
-		case "/v1/video_generation":
-			_, _ = io.WriteString(w, `{"task_id":"task-1","base_resp":{"status_code":0}}`)
-		case "/v1/query/video_generation":
-			_, _ = io.WriteString(w, `{"status":"Success","file_id":"file-1","base_resp":{"status_code":0}}`)
-		case "/v1/files/retrieve":
-			_ = json.NewEncoder(w).Encode(map[string]any{
-				"base_resp": map[string]any{"status_code": 0},
-				"file":      map[string]any{"download_url": server.URL + "/download"},
-			})
-		case "/download":
-			w.Header().Set("Content-Type", "video/mp4")
-			_, _ = w.Write(fakeMP4)
-		default:
-			http.NotFound(w, r)
-		}
+	var hit bool
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hit = r.URL.Path == "/v2/query/video_generation/t"
+		_, _ = w.Write([]byte(`{"task":{"id":"t","status":"queued"}}`))
 	}))
-	t.Cleanup(server.Close)
-	return server
+	defer server.Close()
+	t.Setenv(minimax.APIKeyEnvVar, "env-key")
+	t.Setenv(minimax.VideoBaseURLEnvVar, server.URL)
+
+	generator, err := provider.NewVideo("minimax", provider.Options{})
+	require.NoError(t, err)
+	_, err = generator.VideoTask(context.Background(), provider.VideoTaskRequest{TaskID: "t"})
+	require.NoError(t, err)
+	assert.True(t, hit)
 }

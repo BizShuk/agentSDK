@@ -36,12 +36,6 @@ func TestSelectCapabilitiesRejectsUnknownVocabulary(t *testing.T) {
 }
 
 func TestCasesForSelectionAppliesModelRequirements(t *testing.T) {
-	t.Run("subject video needs unsupported benchmark input", func(t *testing.T) {
-		entry, spec := catalogModel(t, "minimax", "S2V-01")
-		got := casesForSelection(entry, &spec, []provider.Capability{provider.CAPABILITY_VIDEO})
-		assert.Empty(t, got)
-	})
-
 	t.Run("text video model receives pinned model", func(t *testing.T) {
 		entry, spec := catalogModel(t, "minimax", "MiniMax-H3")
 		got := casesForSelection(entry, &spec, []provider.Capability{provider.CAPABILITY_VIDEO})

@@ -60,26 +60,25 @@ func DefaultCatalog() []provider.ModelSpec {
 			InputModalities:  []provider.Modality{provider.MODALITY_TEXT, provider.MODALITY_IMAGE},
 			OutputModalities: []provider.Modality{provider.MODALITY_IMAGE}},
 
-		// video — video_generation models reached through
-		// provider.VideoGenerator. MiniMax-H3 (Hailuo 03) is the current
-		// flagship: t2v / i2v / first-last frame / multimodal reference,
-		// 768P-2K, 4-15s at 24 fps. The Hailuo-2.x and S2V entries are the
-		// legacy models the adapter's per-mode defaults still name.
+		// video — MiniMax-H3 family on the v2 task API, reached through
+		// provider.VideoGenerator: t2v / i2v (first / last frame) /
+		// reference image+video+audio, 4-15s. H3 renders 768P or 2K; the
+		// Highspeed / Lite / Max variants top out at 768P (Max starts at 5s).
 		{ID: "MiniMax-H3", Family: "MiniMax-H3",
 			Capabilities:     []provider.Capability{provider.CAPABILITY_VIDEO},
-			InputModalities:  []provider.Modality{provider.MODALITY_TEXT, provider.MODALITY_IMAGE},
+			InputModalities:  []provider.Modality{provider.MODALITY_TEXT, provider.MODALITY_IMAGE, provider.MODALITY_VIDEO, provider.MODALITY_AUDIO},
 			OutputModalities: []provider.Modality{provider.MODALITY_VIDEO}},
-		{ID: "MiniMax-Hailuo-2.3", Family: "MiniMax-Hailuo",
+		{ID: "MiniMax-H3-Highspeed", Family: "MiniMax-H3",
 			Capabilities:     []provider.Capability{provider.CAPABILITY_VIDEO},
-			InputModalities:  []provider.Modality{provider.MODALITY_TEXT, provider.MODALITY_IMAGE},
+			InputModalities:  []provider.Modality{provider.MODALITY_TEXT, provider.MODALITY_IMAGE, provider.MODALITY_VIDEO, provider.MODALITY_AUDIO},
 			OutputModalities: []provider.Modality{provider.MODALITY_VIDEO}},
-		{ID: "MiniMax-Hailuo-02", Family: "MiniMax-Hailuo",
+		{ID: "MiniMax-H3-Lite", Family: "MiniMax-H3",
 			Capabilities:     []provider.Capability{provider.CAPABILITY_VIDEO},
-			InputModalities:  []provider.Modality{provider.MODALITY_TEXT, provider.MODALITY_IMAGE},
+			InputModalities:  []provider.Modality{provider.MODALITY_TEXT, provider.MODALITY_IMAGE, provider.MODALITY_VIDEO, provider.MODALITY_AUDIO},
 			OutputModalities: []provider.Modality{provider.MODALITY_VIDEO}},
-		{ID: "S2V-01", Family: "S2V",
+		{ID: "MiniMax-H3-Max", Family: "MiniMax-H3",
 			Capabilities:     []provider.Capability{provider.CAPABILITY_VIDEO},
-			InputModalities:  []provider.Modality{provider.MODALITY_TEXT, provider.MODALITY_IMAGE},
+			InputModalities:  []provider.Modality{provider.MODALITY_TEXT, provider.MODALITY_IMAGE, provider.MODALITY_VIDEO, provider.MODALITY_AUDIO},
 			OutputModalities: []provider.Modality{provider.MODALITY_VIDEO}},
 
 		// music — music generation models reached through

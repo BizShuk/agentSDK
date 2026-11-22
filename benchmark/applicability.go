@@ -25,7 +25,6 @@ type applicabilityKey struct {
 // benchmarkExclusions records models whose API surface needs an input the
 // current predefined case set cannot provide.
 var benchmarkExclusions = map[applicabilityKey]struct{}{
-	{provider: "minimax", model: "S2V-01", capability: provider.CAPABILITY_VIDEO}:      {},
 	{provider: "minimax", model: "music-cover", capability: provider.CAPABILITY_MUSIC}: {},
 }
 

@@ -413,16 +413,19 @@ func runVideo(ctx context.Context, target Target, c Case, caseDir string) ([]str
 		return nil, nil, err
 	}
 
-	res, err := generator.GenerateVideo(ctx, provider.VideoRequest{
-		Mode:       provider.VIDEO_MODE_TEXT,
-		Model:      c.Model,
-		Prompt:     c.Prompt,
-		OutputPath: filepath.Join(caseDir, "output.mp4"),
-	})
+	taskID, err := generator.CreateVideo(ctx, provider.VideoRequest{Model: c.Model, Prompt: c.Prompt})
 	if err != nil {
-		return nil, nil, fmt.Errorf("generate video: %w", err)
+		return nil, nil, fmt.Errorf("create video: %w", err)
 	}
-	return []string{filepath.Base(res.Path)}, nil, nil
+	task, err := provider.AwaitVideo(ctx, generator, provider.VideoTaskRequest{TaskID: taskID}, 0)
+	if err != nil {
+		return nil, nil, fmt.Errorf("await video: %w", err)
+	}
+	const name = "output.mp4"
+	if err := provider.DownloadVideo(ctx, task.URL, filepath.Join(caseDir, name)); err != nil {
+		return nil, nil, err
+	}
+	return []string{name}, map[string]string{"task_id": taskID}, nil
 }
 
 func runMusic(ctx context.Context, target Target, c Case, caseDir string) ([]string, map[string]string, error) {

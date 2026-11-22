@@ -225,8 +225,7 @@ func NewVideo(name string, o Options) (VideoGenerator, error) {
 	if err != nil {
 		return nil, fmt.Errorf("provider %s: video: %w", e.Name, err)
 	}
-	decorated := WithVideoDecorator(e.Name, generator, decorator)
-	return withVideoAccounting(e.Name, resolved.Model, decorated, pricing.Default()), nil
+	return WithVideoDecorator(e.Name, generator, decorator), nil
 }
 
 // NewMusic builds the named provider's music-generation capability using the

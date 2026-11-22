@@ -151,51 +151,6 @@ func (a *imageAccounting) GenerateImage(
 	return result, nil
 }
 
-type videoAccounting struct {
-	generator    VideoGenerator
-	providerName string
-	modelName    string
-	snapshot     pricing.Snapshot
-}
-
-func withVideoAccounting(
-	providerName string,
-	modelName string,
-	generator VideoGenerator,
-	snapshot pricing.Snapshot,
-) VideoGenerator {
-	if generator == nil {
-		return nil
-	}
-	return &videoAccounting{
-		generator: generator, providerName: providerName, modelName: modelName, snapshot: snapshot,
-	}
-}
-
-func (a *videoAccounting) MaxPromptLength() int {
-	return a.generator.MaxPromptLength()
-}
-
-func (a *videoAccounting) GenerateVideo(
-	ctx context.Context,
-	req VideoRequest,
-) (VideoResult, error) {
-	result, err := a.generator.GenerateVideo(ctx, req)
-	if err != nil {
-		return result, err
-	}
-	if result.Usage.GeneratedVideos == 0 && result.Path != "" {
-		result.Usage.GeneratedVideos = 1
-	}
-	if result.Usage.DurationMilliseconds == 0 && req.Duration > 0 {
-		result.Usage.DurationMilliseconds = int64(req.Duration) * 1000
-	}
-	result.Cost = accountingCost(
-		result.Cost, a.providerName, requestModel(a.modelName, req.Model), core.TokenUsage{}, a.snapshot,
-	)
-	return result, nil
-}
-
 type musicAccounting struct {
 	generator    MusicGenerator
 	providerName string

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -25,6 +26,8 @@ const (
 	maxRESTErrorResponseBytes int64 = 1 << 20
 	maxRESTErrorMessageRunes        = 512
 )
+
+var trailingCodePattern = regexp.MustCompile(`\s*\((\d+)\)$`)
 
 // restBaseResponse mirrors the vendor's shared base_resp envelope.
 type restBaseResponse struct {
@@ -68,6 +71,24 @@ func (c restClient) post(
 	applySpeechAuthHeaders(request, auth)
 	request.Header.Set("Accept", "application/json")
 	request.Header.Set("Content-Type", contentType)
+	return c.do(request, operation, maxBytes)
+}
+
+// call sends a bodiless request (GET / DELETE); path carries any query.
+func (c restClient) call(
+	ctx context.Context,
+	auth core.Auth,
+	operation string,
+	method string,
+	path string,
+	maxBytes int64,
+) ([]byte, error) {
+	request, err := http.NewRequestWithContext(ctx, method, c.baseURL+path, nil)
+	if err != nil {
+		return nil, fmt.Errorf("minimax %s: build request: %w", operation, err)
+	}
+	applySpeechAuthHeaders(request, auth)
+	request.Header.Set("Accept", "application/json")
 	return c.do(request, operation, maxBytes)
 }
 
@@ -142,6 +163,13 @@ func decodeRESTError(operation string, statusCode int, id string, raw []byte) er
 	}
 	if message == "" {
 		message = envelope.Message
+	}
+	if code == "" {
+		// The v2 endpoints carry the vendor code as a "message (2013)" suffix.
+		if match := trailingCodePattern.FindStringSubmatch(message); match != nil {
+			code = match[1]
+			message = strings.TrimSpace(strings.TrimSuffix(message, match[0]))
+		}
 	}
 	return newRESTError(operation, statusCode, id, code, envelope.Error.Type, message)
 }

@@ -7,6 +7,19 @@
 日期優先沿用來源文字；來源未標日期時，採該項目首次出現於 Git history 的日期。
 本檔記錄歷史事實，識別符可能已在後續重構中改名或移除。
 
+## 2026-11-22
+
+### MiniMax video v2 (H3) task API
+
+- `provider.VideoGenerator` 改為 task 介面：`CreateVideo` / `EnhanceVideoPrompt` /
+  `RegenerateVideo` 回 task ID，`VideoTask` / `ListVideoTasks` / `DeleteVideoTask` 管理
+  task；`VideoInput{Kind, Role, URL}` 取代 `VideoMode` 與 frame / subject 欄位。
+- blocking 流程改為 `provider.AwaitVideo` + `provider.DownloadVideo` helper；
+  `GenerateVideo` / `VideoResult` / video accounting wrapper 移除。
+- MiniMax adapter 改打 `/v2/*`，v1 Hailuo-2.3 / Hailuo-02 / S2V-01 路徑與 catalog 移除，
+  catalog 改列 `MiniMax-H3`、`-Highspeed`、`-Lite`、`-Max`。
+- `rest.go` 從 v2 錯誤 message 尾 `(NNNN)` 抽出 vendor code。
+
 ## 2026-08-07
 
 ### Token usage 與 cost accounting

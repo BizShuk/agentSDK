@@ -30,7 +30,7 @@ go run . provider --list      # provider × chat/catalog/image/video/music/trans
 | Chat (streaming) | `core.StreamProvider`        | `Stream(ctx, ModelRequest) (<-chan ModelChunk, error)`                           | 同上（`Adapter` = 兩者合體）     |
 | Live catalog     | `provider.ModelLister`       | `ListModels(ctx) ([]ModelSpec, error)`                                           | type assertion                   |
 | Image (t2i/i2i)  | `provider.ImageGenerator`    | `GenerateImage(ctx, ImageRequest) (ImageResult, error)`                          | `provider.NewImage`              |
-| Video            | `provider.VideoGenerator`    | `MaxPromptLength() int`；`GenerateVideo(ctx, VideoRequest) (VideoResult, error)` | `provider.NewVideo`              |
+| Video            | `provider.VideoGenerator`    | `MaxPromptLength() int`；`CreateVideo` / `EnhanceVideoPrompt` / `RegenerateVideo` 回 task ID，`VideoTask` / `ListVideoTasks` / `DeleteVideoTask` 管理 task；blocking 流程用 `provider.AwaitVideo` + `provider.DownloadVideo` | `provider.NewVideo`              |
 | Music            | `provider.MusicGenerator`    | `GenerateMusic(ctx, MusicRequest) (MusicResult, error)`                          | `provider.NewMusic`              |
 | Speech (TTS)     | `provider.SpeechGenerator`   | `GenerateSpeech(ctx, SpeechRequest) (SpeechResult, error)`                       | `provider.NewSpeech`             |
 | Speech streaming | `provider.SpeechStreamer`    | `StreamSpeech(ctx, SpeechRequest) (io.ReadCloser, error)`                        | `NewSpeech` 值 type assertion    |
@@ -145,7 +145,7 @@ chat surface 無法表達的欄位一律`明確拒收`不靜默忽略，`Subject
 | ------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------- |
 | Chat    | HTTP + SSE；vision 以 content blocks 編碼                                                                          | `MINIMAX_BASE_URL`        |
 | Image   | H3：無 reference 打 `/v1/images/generations`，有 `SubjectReferences` 打 `/v1/images/edits`（JSON `images[{image_url}]`）；預設 `MiniMax-H3-Image`；`Size` 收 `W:H`（→ `aspect_ratio`）或 `WxH`／`auto`；`area`／`disable_prompt_enhanced` 走 `Extra`；不重試（非 idempotent），逾時 11 分 | `MINIMAX_IMAGE_BASE_URL`  |
-| Video   | 四種 mode（text / image / startend / subject）、asynchronous poll、authenticated download、MP4 verification        | `MINIMAX_VIDEO_BASE_URL`  |
+| Video   | v2 task API：create / prompt enhance (H3-Context-IR) / regeneration / query / list / delete；預設 `MiniMax-H3` 768P 5s | `MINIMAX_VIDEO_BASE_URL`  |
 | Music   | non-streaming text-to-music / cover；request validation、bounded response/error、typed API error                   | `MINIMAX_MUSIC_BASE_URL`  |
 | Speech  | `t2a_v2`（Bearer、hex 解碼、`extra_info` → `SpeechInfo`，預設 `speech-2.8-hd`）                                    | `MINIMAX_SPEECH_BASE_URL` |
 | Transcribe | `/v1/speech_to_text` multipart（預設 `asr-1.0`；一律 `verbose_json`，句級 `segments` + speaker 摺入 `Words`；`Language` 走 `language` header） | `MINIMAX_BASE_URL`（trim `/anthropic`） |
@@ -159,7 +159,7 @@ chat surface 無法表達的欄位一律`明確拒收`不靜默忽略，`Subject
   trim 不分 env 出處。
 - voice list 走 `POST /v1/get_voice`（僅 `voice_type` 一參數），search 與 page-size
   由 adapter local 補齊、pagination token 直接拒收。
-- caller 提供 `VideoRequest.OutputPath`，完成後取得 `VideoResult.Path`。
+- video 走 v2 task API（MiniMax-H3 系列）：`/v2/video_generation` create + DELETE、`/v2/h3_context_ir`（結果是 `VideoTask.Prompt`）、`/v2/video_regeneration`（source task 或 `base_video` 二擇一）、`/v2/query/video_generation[/{id}]` query + list。`VideoInput{Kind, Role, URL}` 編成 `content[]`；text-only 未給 ratio 時補 `16:9`（v2 拒收 adaptive）。v2 錯誤碼藏在 message 尾 `(2013)`，`rest.go` 抽成 `APIError.Code`。v1 Hailuo / S2V 路徑已移除。
 - Transcribe 只收 bytes（`Audio.URL` 明確拒收）；上限 50 MB / 500 秒於 adapter 先擋。
 - 新 REST surface（transcribe 以及之後的 voice / H3 image）共用 `rest.go`：同時解讀
   `base_resp.status_code != 0`（HTTP 200）與 OpenAI 形狀 `{"error":{...},"request_id"}`，
