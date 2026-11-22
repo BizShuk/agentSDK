@@ -16,7 +16,7 @@ import (
 	"github.com/bizshuk/agentsdk/provider/protocol/openaichat"
 )
 
-const defaultModel = "gemini-3-flash-preview"
+const defaultModel = "gemini-3.6-flash"
 
 // defaultTimeout bounds a single blocking request when the caller does not
 // set Options.Timeout.

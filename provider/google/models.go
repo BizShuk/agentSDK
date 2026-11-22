@@ -56,26 +56,6 @@ func DefaultCatalog() []provider.ModelSpec {
 			InputModalities: []provider.Modality{provider.MODALITY_TEXT, provider.MODALITY_IMAGE},
 			ContextWindow:   1048576, MaxTokens: 65536,
 		},
-		{
-			ID: "gemini-2.0-flash", Family: "gemini", Reasoning: false,
-			InputModalities: []provider.Modality{provider.MODALITY_TEXT, provider.MODALITY_IMAGE},
-			ContextWindow:   1048576, MaxTokens: 8192,
-		},
-		{
-			ID: "gemini-2.0-flash-001", Family: "gemini", Reasoning: false,
-			InputModalities: []provider.Modality{provider.MODALITY_TEXT, provider.MODALITY_IMAGE},
-			ContextWindow:   1048576, MaxTokens: 8192,
-		},
-		{
-			ID: "gemini-2.0-flash-lite", Family: "gemini", Reasoning: false,
-			InputModalities: []provider.Modality{provider.MODALITY_TEXT, provider.MODALITY_IMAGE},
-			ContextWindow:   1048576, MaxTokens: 8192,
-		},
-		{
-			ID: "gemini-2.0-flash-lite-001", Family: "gemini", Reasoning: false,
-			InputModalities: []provider.Modality{provider.MODALITY_TEXT, provider.MODALITY_IMAGE},
-			ContextWindow:   1048576, MaxTokens: 8192,
-		},
 
 		// -----------------------------------------------------------------
 		// Gemini 2.x — TTS (text → speech)
@@ -123,11 +103,6 @@ func DefaultCatalog() []provider.ModelSpec {
 		// Gemini 3.x — multimodal chat
 		// -----------------------------------------------------------------
 		{
-			ID: "gemini-3-pro-preview", Family: "gemini", Reasoning: false,
-			InputModalities: []provider.Modality{provider.MODALITY_TEXT, provider.MODALITY_IMAGE},
-			ContextWindow:   1048576, MaxTokens: 65536,
-		},
-		{
 			ID: "gemini-3-flash-preview", Family: "gemini-flash", Reasoning: false,
 			InputModalities: []provider.Modality{provider.MODALITY_TEXT, provider.MODALITY_IMAGE},
 			ContextWindow:   1048576, MaxTokens: 65536,
@@ -154,6 +129,21 @@ func DefaultCatalog() []provider.ModelSpec {
 		},
 		{
 			ID: "gemini-3.5-flash", Family: "gemini-flash", Reasoning: false,
+			InputModalities: []provider.Modality{provider.MODALITY_TEXT, provider.MODALITY_IMAGE},
+			ContextWindow:   1048576, MaxTokens: 65536,
+		},
+		{
+			ID: "gemini-3.5-flash-lite", Family: "gemini-flash", Reasoning: false,
+			InputModalities: []provider.Modality{provider.MODALITY_TEXT, provider.MODALITY_IMAGE},
+			ContextWindow:   1048576, MaxTokens: 65536,
+		},
+		{
+			ID: "gemini-3.6-flash", Family: "gemini-flash", Reasoning: false,
+			InputModalities: []provider.Modality{provider.MODALITY_TEXT, provider.MODALITY_IMAGE},
+			ContextWindow:   1048576, MaxTokens: 65536,
+		},
+		{
+			ID: "gemini-3.7-flash", Family: "gemini-flash", Reasoning: false,
 			InputModalities: []provider.Modality{provider.MODALITY_TEXT, provider.MODALITY_IMAGE},
 			ContextWindow:   1048576, MaxTokens: 65536,
 		},
@@ -201,16 +191,6 @@ func DefaultCatalog() []provider.ModelSpec {
 		// -----------------------------------------------------------------
 		{
 			ID: "gemini-omni-flash-preview", Family: "gemini", Reasoning: false,
-			InputModalities: []provider.Modality{provider.MODALITY_TEXT, provider.MODALITY_IMAGE},
-			ContextWindow:   131072, MaxTokens: 65536,
-		},
-		{
-			ID: "gemini-robotics-er-1.5-preview", Family: "gemini", Reasoning: false,
-			InputModalities: []provider.Modality{provider.MODALITY_TEXT, provider.MODALITY_IMAGE},
-			ContextWindow:   1048576, MaxTokens: 65536,
-		},
-		{
-			ID: "gemini-robotics-er-1.6-preview", Family: "gemini", Reasoning: false,
 			InputModalities: []provider.Modality{provider.MODALITY_TEXT, provider.MODALITY_IMAGE},
 			ContextWindow:   131072, MaxTokens: 65536,
 		},
@@ -279,11 +259,6 @@ func DefaultCatalog() []provider.ModelSpec {
 			InputModalities: []provider.Modality{provider.MODALITY_TEXT},
 			ContextWindow:   131072, MaxTokens: 65536,
 		},
-		{
-			ID: "deep-research-pro-preview-12-2025", Family: "deep", Reasoning: false,
-			InputModalities: []provider.Modality{provider.MODALITY_TEXT},
-			ContextWindow:   131072, MaxTokens: 65536,
-		},
 	}
 	for i := range specs {
 		annotateCatalogModel(&specs[i])
@@ -314,30 +289,25 @@ func annotateCatalogModel(spec *provider.ModelSpec) {
 		"gemini-2.5-flash",
 		"gemini-2.5-pro",
 		"gemini-2.5-flash-lite",
-		"gemini-2.0-flash",
-		"gemini-2.0-flash-001",
-		"gemini-2.0-flash-lite",
-		"gemini-2.0-flash-lite-001",
 		"gemini-flash-latest",
 		"gemini-flash-lite-latest",
 		"gemini-pro-latest",
-		"gemini-3-pro-preview",
 		"gemini-3-flash-preview",
 		"gemini-3.1-pro-preview",
 		"gemini-3.1-pro-preview-customtools",
 		"gemini-3.1-flash-lite-preview",
 		"gemini-3.1-flash-lite",
 		"gemini-3.5-flash",
+		"gemini-3.5-flash-lite",
+		"gemini-3.6-flash",
+		"gemini-3.7-flash",
 		"gemini-omni-flash-preview",
-		"gemini-robotics-er-1.5-preview",
-		"gemini-robotics-er-1.6-preview",
 		"gemini-2.5-computer-use-preview-10-2025",
 		"gemma-4-31b-it",
 		"gemma-4-26b-a4b-it",
 		"antigravity-preview-05-2026",
 		"deep-research-max-preview-04-2026",
-		"deep-research-preview-04-2026",
-		"deep-research-pro-preview-12-2025":
+		"deep-research-preview-04-2026":
 		spec.Capabilities = []provider.Capability{provider.CAPABILITY_CHAT}
 		spec.OutputModalities = []provider.Modality{provider.MODALITY_TEXT}
 	case

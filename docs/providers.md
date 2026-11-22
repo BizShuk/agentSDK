@@ -167,12 +167,12 @@ chat surface 無法表達的欄位一律`明確拒收`不靜默忽略，`Subject
 
 ## ElevenLabs（audio-only，`Entry.New` 為 nil）
 
-- `xi-api-key` header；multipart STT（`scribe_v2`）；TTS + `/stream`
+- `xi-api-key` header；multipart STT（預設 `scribe_v3`，`scribe_v2` 仍可選）；TTS + `/stream`
   （`eleven_flash_v2_5`、預設 voice Rachel）。
 - `GET /v1/models` live catalog 掛在 `SpeechProvider.ListModels`，非 chat client。
   該 endpoint 只列 synthesis models（bare JSON array，非 `{"data":[...]}`），
   scribe 不在其中，因此 STT static entry 於 `utils.Merge` 後補回；
-  `scribe_v2_realtime` 是 websocket-only，batch STT route 會拒收，不進 catalog。
+  `scribe_v3_live` / `scribe_v2_realtime` 是 websocket-only，batch STT route 會拒收，不進 catalog。
 - `provider.VoiceLister` 的 request 詞彙以 ElevenLabs `GET /v2/voices`
   （search/category/pagination 皆 server-side）為標準，MiniMax 依此對齊。
 

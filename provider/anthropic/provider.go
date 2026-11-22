@@ -27,7 +27,7 @@ import (
 	"github.com/bizshuk/agentsdk/provider"
 )
 
-const defaultModel = "claude-3-5-sonnet-latest"
+const defaultModel = "claude-opus-5-5"
 
 // Provider implements core.Provider against the Anthropic API.
 type Provider struct {

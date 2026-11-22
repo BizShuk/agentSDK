@@ -15,6 +15,18 @@
   與 wizard（互動 terminal）共用。live 未涵蓋的 capability 由 `Entry.Catalog` 補齊，
   未知 live ID 繼承 listing surface 的 capability。
 
+### 預設 model 與 static catalog 更新
+
+- 預設 chat model：anthropic `claude-3-5-sonnet-latest` → `claude-opus-5-5`；
+  google `gemini-3-flash-preview` → `gemini-3.6-flash`；grok `grok-3`（已下架）→
+  `grok-4.7`。預設 image：google `gemini-2.5-flash-image` → `gemini-3.1-flash-image`。
+  預設 STT：elevenlabs `scribe_v2` → `scribe_v3`。
+- Static catalog：anthropic 改列 Opus 5.5 / Fable 5.2 / Sonnet 5.5 / Haiku 5.5；
+  google 移除 live 已不列的 2.0-flash 系列、3-pro-preview、robotics-er 1.5/1.6、
+  deep-research-pro-preview-12-2025，新增 3.5-flash-lite / 3.6-flash / 3.7-flash；
+  minimax `minimax-M2` 更正為 live ID `MiniMax-M2` 並移除 `MiniMax-Text-01`；
+  grok 以 `grok-4.7` 取代 `grok-2-vision`。
+
 ### MiniMax video v2 (H3) task API
 
 - `provider.VideoGenerator` 改為 task 介面：`CreateVideo` / `EnhanceVideoPrompt` /

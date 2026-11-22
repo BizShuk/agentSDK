@@ -56,6 +56,7 @@ func TestListModelsUsesLiveCatalog(t *testing.T) {
 		"eleven_multilingual_v2",
 		"unknown_model",
 		// …and the audio models the endpoint cannot report are appended.
+		"scribe_v3",
 		"scribe_v2",
 		"eleven_english_sts_v2",
 		"eleven_multilingual_sts_v2",

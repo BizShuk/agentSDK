@@ -26,9 +26,13 @@ const modelsPath = "/v1/models"
 // fabricated one.
 func DefaultCatalog() []provider.ModelSpec {
 	return []provider.ModelSpec{
-		// Speech-to-text. scribe_v2_realtime is a websocket-only model and
+		// Speech-to-text. scribe_v3_live / scribe_v2_realtime are websocket-only models and
 		// is rejected by the batch /v1/speech-to-text route this adapter
 		// posts to, so it is not listed.
+		{ID: "scribe_v3", Family: "scribe",
+			Capabilities:     []provider.Capability{provider.CAPABILITY_TRANSCRIBE},
+			InputModalities:  []provider.Modality{provider.MODALITY_AUDIO},
+			OutputModalities: []provider.Modality{provider.MODALITY_TEXT}},
 		{ID: "scribe_v2", Family: "scribe",
 			Capabilities:     []provider.Capability{provider.CAPABILITY_TRANSCRIBE},
 			InputModalities:  []provider.Modality{provider.MODALITY_AUDIO},

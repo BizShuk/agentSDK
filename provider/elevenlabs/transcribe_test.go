@@ -327,6 +327,7 @@ func TestDefaultCatalogListsBothCapabilities(t *testing.T) {
 		ids = append(ids, spec.ID)
 	}
 	assert.Equal(t, []string{
+		"scribe_v3",
 		"scribe_v2",
 		"eleven_flash_v2_5",
 		"eleven_flash_v2",

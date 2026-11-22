@@ -24,6 +24,15 @@ import (
 func DefaultCatalog() []provider.ModelSpec {
 	return []provider.ModelSpec{
 		{
+			ID:               "grok-4.7",
+			Family:           "grok-4",
+			Reasoning:        true,
+			Capabilities:     []provider.Capability{provider.CAPABILITY_CHAT},
+			InputModalities:  []provider.Modality{provider.MODALITY_TEXT},
+			OutputModalities: []provider.Modality{provider.MODALITY_TEXT},
+			ContextWindow:    500000,
+		},
+		{
 			ID:               "grok-4.5",
 			Family:           "grok-4",
 			Reasoning:        true,
@@ -31,16 +40,6 @@ func DefaultCatalog() []provider.ModelSpec {
 			InputModalities:  []provider.Modality{provider.MODALITY_TEXT},
 			OutputModalities: []provider.Modality{provider.MODALITY_TEXT},
 			ContextWindow:    256000,
-			MaxTokens:        8192,
-		},
-		{
-			ID:               "grok-2-vision",
-			Family:           "grok-2",
-			Reasoning:        false,
-			Capabilities:     []provider.Capability{provider.CAPABILITY_CHAT},
-			InputModalities:  []provider.Modality{provider.MODALITY_TEXT, provider.MODALITY_IMAGE},
-			OutputModalities: []provider.Modality{provider.MODALITY_TEXT},
-			ContextWindow:    32768,
 			MaxTokens:        8192,
 		},
 		{

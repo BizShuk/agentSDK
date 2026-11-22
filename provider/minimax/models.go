@@ -10,10 +10,8 @@ import (
 
 // DefaultCatalog returns the bundled minimax model catalog.
 //
-// Model ids mirror what the proxy/svc/upstream/profile.go advertises
-// under the "minimax" provider ("MiniMax-Text-01" and the "minimax-*"
-// prefix). Reasoning reflects whether the model is in the extended
-// thinking family; ContextWindow / MaxTokens are best-effort estimates
+// Chat ids mirror what GET /v1/models returns. Reasoning reflects whether
+// the model is in the extended thinking family; ContextWindow / MaxTokens are best-effort estimates
 // from the public docs — callers needing exact limits should consult
 // the API docs at https://docs.minimax.io directly.
 //
@@ -35,18 +33,12 @@ func DefaultCatalog() []provider.ModelSpec {
 			InputModalities:  []provider.Modality{provider.MODALITY_TEXT, provider.MODALITY_IMAGE},
 			OutputModalities: []provider.Modality{provider.MODALITY_TEXT},
 			ContextWindow:    1000000, MaxTokens: 16384},
-		// minimax-M2 — previous reasoning model, retained for explicit selection.
-		{ID: "minimax-M2", Family: "minimax-M2", Reasoning: true,
+		// MiniMax-M2 — previous reasoning model, retained for explicit selection.
+		{ID: "MiniMax-M2", Family: "MiniMax-M2", Reasoning: true,
 			Capabilities:     []provider.Capability{provider.CAPABILITY_CHAT},
 			InputModalities:  []provider.Modality{provider.MODALITY_TEXT, provider.MODALITY_IMAGE},
 			OutputModalities: []provider.Modality{provider.MODALITY_TEXT},
 			ContextWindow:    256000, MaxTokens: 16384},
-		// MiniMax-Text-01 — base text model, no reasoning.
-		{ID: "MiniMax-Text-01", Family: "minimax-Text", Reasoning: false,
-			Capabilities:     []provider.Capability{provider.CAPABILITY_CHAT},
-			InputModalities:  []provider.Modality{provider.MODALITY_TEXT},
-			OutputModalities: []provider.Modality{provider.MODALITY_TEXT},
-			ContextWindow:    128000, MaxTokens: 8192},
 
 		// MiniMax-H3-Image — images/generations (t2i) and images/edits
 		// (references), reached through provider.ImageGenerator. The prompt

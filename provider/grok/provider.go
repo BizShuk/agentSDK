@@ -30,7 +30,7 @@ import (
 	"github.com/bizshuk/agentsdk/provider"
 )
 
-const defaultModel = "grok-3"
+const defaultModel = "grok-4.7"
 
 // defaultTimeout bounds a single blocking request when the caller does not
 // set Options.Timeout.

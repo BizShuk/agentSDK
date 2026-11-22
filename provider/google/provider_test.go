@@ -64,7 +64,7 @@ func TestProviderRoundTripAgainstFakeGoogle(t *testing.T) {
 	assert.Equal(t, "hello from google", mr.Text)
 	assert.Equal(t, "stop", mr.StopReason)
 	assert.Equal(t, 9, mr.Usage.TotalTokens)
-	assert.Equal(t, "gemini-3-flash-preview", *gotModel)
+	assert.Equal(t, "gemini-3.6-flash", *gotModel)
 }
 
 func TestProviderIncludesBearerHeader(t *testing.T) {
@@ -131,14 +131,13 @@ func TestProviderModelsCatalog(t *testing.T) {
 		"gemini-2.5-flash",
 		"gemini-2.5-pro",
 		"gemini-2.5-flash-lite",
-		"gemini-2.0-flash",
 		// Gemini 2.x TTS
 		"gemini-2.5-flash-preview-tts",
 		// Gemini "latest" aliases
 		"gemini-flash-latest",
 		"gemini-pro-latest",
 		// Gemini 3.x chat
-		"gemini-3-pro-preview",
+		"gemini-3.6-flash",
 		"gemini-3-flash-preview",
 		"gemini-3.1-flash-lite",
 		"gemini-3.5-flash",
@@ -152,7 +151,7 @@ func TestProviderModelsCatalog(t *testing.T) {
 		// Antigravity
 		"antigravity-preview-05-2026",
 		// Deep research
-		"deep-research-pro-preview-12-2025",
+		"deep-research-preview-04-2026",
 	}
 	for _, id := range want {
 		assert.Contains(t, ids, id)

@@ -29,7 +29,7 @@ func openAIImageAdapterCases() []openAIImageAdapterCase {
 	return []openAIImageAdapterCase{
 		{
 			name:         "google",
-			defaultModel: "gemini-2.5-flash-image",
+			defaultModel: "gemini-3.1-flash-image",
 			new: func(t *testing.T, baseURL string, model string) provider.ImageGenerator {
 				t.Helper()
 				generator, err := google.NewImage(provider.ResolvedConfig{

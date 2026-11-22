@@ -11,7 +11,7 @@ import (
 	"github.com/bizshuk/agentsdk/provider/protocol/openaiimage"
 )
 
-const defaultImageModel = "gemini-2.5-flash-image"
+const defaultImageModel = "gemini-3.1-flash-image"
 
 // NewImage returns Google's OpenAI-compatible image generator.
 func NewImage(cfg provider.ResolvedConfig) (*Provider, error) {

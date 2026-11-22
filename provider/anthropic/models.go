@@ -25,21 +25,26 @@ import (
 // follow-up after they ship a stable API.
 func DefaultCatalog() []provider.ModelSpec {
 	return []provider.ModelSpec{
-		{ID: "claude-opus-4-8", Family: "claude-opus", Reasoning: true,
+		{ID: "claude-opus-5-5", Family: "claude-opus", Reasoning: true,
 			Capabilities:     []provider.Capability{provider.CAPABILITY_CHAT},
 			InputModalities:  []provider.Modality{provider.MODALITY_TEXT, provider.MODALITY_IMAGE},
 			OutputModalities: []provider.Modality{provider.MODALITY_TEXT},
-			ContextWindow:    200000, MaxTokens: 32000},
-		{ID: "claude-sonnet-5", Family: "claude-sonnet", Reasoning: true,
+			ContextWindow:    1000000, MaxTokens: 128000},
+		{ID: "claude-fable-5-2", Family: "claude-fable", Reasoning: true,
 			Capabilities:     []provider.Capability{provider.CAPABILITY_CHAT},
 			InputModalities:  []provider.Modality{provider.MODALITY_TEXT, provider.MODALITY_IMAGE},
 			OutputModalities: []provider.Modality{provider.MODALITY_TEXT},
-			ContextWindow:    200000, MaxTokens: 8192},
-		{ID: "claude-haiku-4-5-20251001", Family: "claude-haiku", Reasoning: false,
+			ContextWindow:    1000000, MaxTokens: 128000},
+		{ID: "claude-sonnet-5-5", Family: "claude-sonnet", Reasoning: true,
 			Capabilities:     []provider.Capability{provider.CAPABILITY_CHAT},
 			InputModalities:  []provider.Modality{provider.MODALITY_TEXT, provider.MODALITY_IMAGE},
 			OutputModalities: []provider.Modality{provider.MODALITY_TEXT},
-			ContextWindow:    200000, MaxTokens: 8192},
+			ContextWindow:    1000000, MaxTokens: 128000},
+		{ID: "claude-haiku-5-5", Family: "claude-haiku", Reasoning: true,
+			Capabilities:     []provider.Capability{provider.CAPABILITY_CHAT},
+			InputModalities:  []provider.Modality{provider.MODALITY_TEXT, provider.MODALITY_IMAGE},
+			OutputModalities: []provider.Modality{provider.MODALITY_TEXT},
+			ContextWindow:    1000000, MaxTokens: 128000},
 	}
 }
 
