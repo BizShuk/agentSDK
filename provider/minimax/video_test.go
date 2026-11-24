@@ -294,10 +294,10 @@ func TestVideoTaskFallsBackToLegacyQuery(t *testing.T) {
 			_, _ = w.Write([]byte(`{"type":"error","error":{"message":"invalid task_id","type":"invalid_request_error"},"request_id":"r"}`))
 		case "/v1/query/video_generation":
 			assert.Equal(t, "h-1", r.URL.Query().Get("task_id"))
-			_, _ = w.Write([]byte(`{"task_id":"h-1","status":"Success","file_id":"f-1","base_resp":{"status_code":0,"status_msg":"success"}}`))
+			_, _ = w.Write([]byte(`{"task_id":"h-1","status":"Success","file_id":"f-1","video_width":1366,"video_height":768,"base_resp":{"status_code":0,"status_msg":"success"}}`))
 		case "/v1/files/retrieve":
 			assert.Equal(t, "f-1", r.URL.Query().Get("file_id"))
-			_, _ = w.Write([]byte(`{"file":{"download_url":"https://cdn/out.mp4"},"base_resp":{"status_code":0}}`))
+			_, _ = w.Write([]byte(`{"file":{"created_at":1795498492,"download_url":"https://cdn/out.mp4"},"base_resp":{"status_code":0}}`))
 		default:
 			t.Errorf("unexpected %s %s", r.Method, r.URL.Path)
 			w.WriteHeader(http.StatusBadRequest)
@@ -312,6 +312,8 @@ func TestVideoTaskFallsBackToLegacyQuery(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, provider.VIDEO_STATUS_SUCCEEDED, task.Status)
 	assert.Equal(t, "https://cdn/out.mp4", task.URL)
+	assert.Equal(t, "768P", task.Resolution)
+	assert.Equal(t, time.Unix(1795498492, 0).UTC(), task.CreatedAt)
 	assert.Equal(t, provider.VIDEO_TASK_GENERATION, task.Type)
 }
 

@@ -21,7 +21,8 @@ import (
 func DefaultCatalog() []provider.ModelSpec {
 	return []provider.ModelSpec{
 		// MiniMax-M3 family — current flagship, supports reasoning.
-		// Both serve provider.Translator on the same chat surface.
+		// Both serve provider.Translator on the same chat surface and work on
+		// both Pay-as-you-go (sk-api-) and subscription (sk-cp-, e.g. M Plan Explore) keys.
 		{ID: "MiniMax-M3", Family: "MiniMax-M3", Reasoning: true,
 			Capabilities:     []provider.Capability{provider.CAPABILITY_CHAT, provider.CAPABILITY_TRANSLATE},
 			InputModalities:  []provider.Modality{provider.MODALITY_TEXT, provider.MODALITY_IMAGE},
@@ -33,12 +34,6 @@ func DefaultCatalog() []provider.ModelSpec {
 			InputModalities:  []provider.Modality{provider.MODALITY_TEXT, provider.MODALITY_IMAGE},
 			OutputModalities: []provider.Modality{provider.MODALITY_TEXT},
 			ContextWindow:    1000000, MaxTokens: 16384},
-		// MiniMax-M2 — previous reasoning model, retained for explicit selection.
-		{ID: "MiniMax-M2", Family: "MiniMax-M2", Reasoning: true,
-			Capabilities:     []provider.Capability{provider.CAPABILITY_CHAT},
-			InputModalities:  []provider.Modality{provider.MODALITY_TEXT, provider.MODALITY_IMAGE},
-			OutputModalities: []provider.Modality{provider.MODALITY_TEXT},
-			ContextWindow:    256000, MaxTokens: 16384},
 
 		// MiniMax-H3-Image — images/generations (t2i) and images/edits
 		// (references), reached through provider.ImageGenerator. The prompt
@@ -56,6 +51,8 @@ func DefaultCatalog() []provider.ModelSpec {
 		// provider.VideoGenerator: t2v / i2v (first / last frame) /
 		// reference image+video+audio, 4-15s. H3 renders 768P or 2K; the
 		// Highspeed / Lite / Max variants top out at 768P (Max starts at 5s).
+		// Requires a Pay-as-you-go (sk-api-) key; subscription keys (sk-cp-,
+		// including M Plan Explore) return MiniMax error code 2068.
 		{ID: "MiniMax-H3", Family: "MiniMax-H3",
 			Capabilities:     []provider.Capability{provider.CAPABILITY_VIDEO},
 			InputModalities:  []provider.Modality{provider.MODALITY_TEXT, provider.MODALITY_IMAGE, provider.MODALITY_VIDEO, provider.MODALITY_AUDIO},
@@ -73,8 +70,9 @@ func DefaultCatalog() []provider.ModelSpec {
 			InputModalities:  []provider.Modality{provider.MODALITY_TEXT, provider.MODALITY_IMAGE, provider.MODALITY_VIDEO, provider.MODALITY_AUDIO},
 			OutputModalities: []provider.Modality{provider.MODALITY_VIDEO}},
 
-		// Legacy video on /v1/video_generation. Subscription plans (Token Plan,
-		// M Plan Go) can call these and cannot call the H3 v2 API.
+		// Legacy video on /v1/video_generation. Subscription keys (sk-cp-,
+		// including M Plan Explore and Token Plan) use these models; calling
+		// /v2/video_generation (H3 family) with sk-cp- returns error 2068.
 		{ID: "MiniMax-Hailuo-2.3", Family: "MiniMax-Hailuo",
 			Capabilities:     []provider.Capability{provider.CAPABILITY_VIDEO},
 			InputModalities:  []provider.Modality{provider.MODALITY_TEXT, provider.MODALITY_IMAGE},

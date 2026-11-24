@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/bizshuk/agentsdk/core"
@@ -59,11 +60,14 @@ type legacyVideoQuery struct {
 	TaskID       string `json:"task_id"`
 	Status       string `json:"status"`
 	FileID       string `json:"file_id"`
+	VideoWidth   int    `json:"video_width"`
+	VideoHeight  int    `json:"video_height"`
 	ErrorMessage string `json:"error_message"`
 }
 
 type legacyVideoFile struct {
 	File struct {
+		CreatedAt   int64  `json:"created_at"`
 		DownloadURL string `json:"download_url"`
 	} `json:"file"`
 }
@@ -141,8 +145,11 @@ func legacyVideoImages(inputs []provider.VideoInput) (first, last string, subjec
 	return first, last, subjects, nil
 }
 
-// legacyVideoTask reads one Hailuo task. A succeeded task's file_id is
-// resolved to a download URL so callers see the same URL field as v2.
+// legacyVideoTask reads one Hailuo / S2V task. A succeeded task's file_id is
+// resolved via /v1/files/retrieve so callers see the same URL and CreatedAt
+// fields as v2, and video_height is formatted as Resolution (e.g. "768P").
+// Model and Duration remain empty/zero because MiniMax's /v1/query/video_generation
+// endpoint does not return them; CreatedAt is also zero until the task succeeds.
 func (p *VideoProvider) legacyVideoTask(ctx context.Context, auth core.Auth, taskID string) (provider.VideoTask, error) {
 	raw, err := p.rest.call(ctx, auth, "video query", http.MethodGet,
 		legacyVideoQueryPath+"?"+url.Values{"task_id": {taskID}}.Encode(), maxVideoResponseBytes)
@@ -161,6 +168,9 @@ func (p *VideoProvider) legacyVideoTask(ctx context.Context, auth core.Auth, tas
 	if response.TaskID != "" {
 		task.ID = response.TaskID
 	}
+	if response.VideoHeight > 0 {
+		task.Resolution = fmt.Sprintf("%dP", response.VideoHeight)
+	}
 	if task.Status == provider.VIDEO_STATUS_FAILED && response.ErrorMessage != "" {
 		task.Error = &provider.VideoTaskError{Message: response.ErrorMessage}
 	}
@@ -170,28 +180,31 @@ func (p *VideoProvider) legacyVideoTask(ctx context.Context, auth core.Auth, tas
 	if response.FileID == "" {
 		return provider.VideoTask{}, fmt.Errorf("minimax video: task %s succeeded without a file id", task.ID)
 	}
-	downloadURL, err := p.legacyVideoFile(ctx, auth, response.FileID)
+	downloadURL, createdAt, err := p.legacyVideoFile(ctx, auth, response.FileID)
 	if err != nil {
 		return provider.VideoTask{}, err
 	}
 	task.URL = downloadURL
+	if createdAt > 0 {
+		task.CreatedAt = time.Unix(createdAt, 0).UTC()
+	}
 	return task, nil
 }
 
-func (p *VideoProvider) legacyVideoFile(ctx context.Context, auth core.Auth, fileID string) (string, error) {
+func (p *VideoProvider) legacyVideoFile(ctx context.Context, auth core.Auth, fileID string) (string, int64, error) {
 	raw, err := p.rest.call(ctx, auth, "video file", http.MethodGet,
 		legacyVideoFilePath+"?"+url.Values{"file_id": {fileID}}.Encode(), maxVideoResponseBytes)
 	if err != nil {
-		return "", err
+		return "", 0, err
 	}
 	var response legacyVideoFile
 	if err := json.Unmarshal(raw, &response); err != nil {
-		return "", fmt.Errorf("minimax video file: decode: %w", err)
+		return "", 0, fmt.Errorf("minimax video file: decode: %w", err)
 	}
 	if response.File.DownloadURL == "" {
-		return "", fmt.Errorf("minimax video: file %s has no download URL", fileID)
+		return "", 0, fmt.Errorf("minimax video: file %s has no download URL", fileID)
 	}
-	return response.File.DownloadURL, nil
+	return response.File.DownloadURL, response.File.CreatedAt, nil
 }
 
 func legacyVideoStatus(raw string) provider.VideoStatus {

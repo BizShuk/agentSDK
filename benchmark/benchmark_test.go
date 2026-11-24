@@ -116,7 +116,7 @@ func TestRunnableCapabilitiesUseCatalogMetadataAndApplicability(t *testing.T) {
 		{"elevenlabs", "eleven_english_sts_v2", nil},
 		{"elevenlabs", "eleven_multilingual_sts_v2", nil},
 		{"minimax", "MiniMax-M3", []provider.Capability{provider.CAPABILITY_CHAT}},
-		{"minimax", "MiniMax-M2", []provider.Capability{provider.CAPABILITY_CHAT}},
+		{"minimax", "MiniMax-M3.1-Flash", []provider.Capability{provider.CAPABILITY_CHAT}},
 		{"minimax", "MiniMax-H3-Image", []provider.Capability{provider.CAPABILITY_IMAGE}},
 		{"minimax", "MiniMax-H3", []provider.Capability{provider.CAPABILITY_VIDEO}},
 		{"minimax", "MiniMax-H3-Max", []provider.Capability{provider.CAPABILITY_VIDEO}},

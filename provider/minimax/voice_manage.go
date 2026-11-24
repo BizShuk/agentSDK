@@ -70,7 +70,9 @@ func (p *VoiceProvider) credential(override core.Auth) (core.Auth, error) {
 }
 
 // DesignVoice creates a voice from a prose description; the preview audio
-// arrives hex-encoded and is decoded here.
+// arrives hex-encoded and is decoded here. Requires a Pay-as-you-go (sk-api-)
+// plan that supports voice design; subscription keys (sk-cp-, e.g. M Plan
+// Explore) return MiniMax error code 2061.
 func (p *VoiceProvider) DesignVoice(ctx context.Context, request provider.VoiceDesignRequest) (provider.VoiceDesignResult, error) {
 	if err := request.Validate(); err != nil {
 		return provider.VoiceDesignResult{}, err
@@ -124,6 +126,8 @@ type voiceCloneRequest struct {
 
 // CloneVoice uploads the sample (and the optional prompt clip), then clones.
 // A cloned voice the vendor sees unused for 7 days is deleted by MiniMax.
+// Cloning with preview requires a Pay-as-you-go (sk-api-) plan; subscription
+// keys (sk-cp-, e.g. M Plan Explore) return MiniMax error code 2061.
 func (p *VoiceProvider) CloneVoice(ctx context.Context, request provider.VoiceCloneRequest) (provider.VoiceCloneResult, error) {
 	if err := request.Validate(); err != nil {
 		return provider.VoiceCloneResult{}, err
