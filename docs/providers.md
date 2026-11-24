@@ -145,12 +145,13 @@ chat surface 無法表達的欄位一律`明確拒收`不靜默忽略，`Subject
 | ------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------- |
 | Chat    | HTTP + SSE；vision 以 content blocks 編碼                                                                          | `MINIMAX_BASE_URL`        |
 | Image   | H3：無 reference 打 `/v1/images/generations`，有 `SubjectReferences` 打 `/v1/images/edits`（JSON `images[{image_url}]`）；預設 `MiniMax-H3-Image`；`Size` 收 `W:H`（→ `aspect_ratio`）或 `WxH`／`auto`；`area`／`disable_prompt_enhanced` 走 `Extra`；不重試（非 idempotent），逾時 11 分 | `MINIMAX_IMAGE_BASE_URL`  |
-| Video   | H3 走 v2 task API（create / prompt enhance / regeneration / query / list / delete，預設 `MiniMax-H3` 768P 5s）。Hailuo / S2V 走 legacy `/v1/video_generation`（訂閱方案，預設 768P 6s）；query 在 v2 找不到 task 時改查 v1，並用 `/v1/files/retrieve` 換成下載連結 | `MINIMAX_VIDEO_BASE_URL`  |
+| Video   | H3 走 v2 task API（create / prompt enhance / regeneration / query / list / delete，預設 `MiniMax-H3` 768P 5s；需 Pay-as-you-go `sk-api-`，`sk-cp-` 訂閱金鑰回 `2068`）。Hailuo / S2V 走 legacy `/v1/video_generation`（`sk-cp-` 訂閱方案，預設 768P 6s）；query 在 v2 找不到 task 時改查 v1，並用 `/v1/files/retrieve` 換成下載連結與 `CreatedAt` | `MINIMAX_VIDEO_BASE_URL`  |
 | Music   | non-streaming text-to-music / cover；request validation、bounded response/error、typed API error                   | `MINIMAX_MUSIC_BASE_URL`  |
 | Speech  | `t2a_v2`（Bearer、hex 解碼、`extra_info` → `SpeechInfo`，預設 `speech-2.8-hd`）                                    | `MINIMAX_SPEECH_BASE_URL` |
 | Transcribe | `/v1/speech_to_text` multipart（預設 `asr-1.0`；一律 `verbose_json`，句級 `segments` + speaker 摺入 `Words`；`Language` 走 `language` header） | `MINIMAX_BASE_URL`（trim `/anthropic`） |
-| Voice   | `provider.VoiceManager`：design `/v1/voice_design`（hex preview 解碼）、clone 先 `/v1/files/upload`（`voice_clone`／`prompt_audio`）再 `/v1/voice_clone`、delete `/v1/delete_voice`（category 必填）；voice_id 規則本地驗證 | `MINIMAX_SPEECH_BASE_URL` |
+| Voice   | `provider.VoiceManager`：design `/v1/voice_design`（hex preview 解碼）、clone 先 `/v1/files/upload`（`voice_clone`／`prompt_audio`）再 `/v1/voice_clone`、delete `/v1/delete_voice`（category 必填）；voice_id 規則本地驗證；design 與帶預覽的 clone 需 Pay-as-you-go（`sk-cp-` 回 `2061`） | `MINIMAX_SPEECH_BASE_URL` |
 | Translate | 走同一 chat surface（`/anthropic/v1/messages`，預設 `MiniMax-M3`），翻譯 system prompt；stream 只送 text delta，丟棄 thinking | `MINIMAX_BASE_URL` |
+| Quota   | `minimax.IsCodingPlanKey` 區分 `sk-cp-` 與 `sk-api-`；`minimax.CodingPlanRemains` 查 `/v1/api/openplatform/coding_plan/remains` 取得 `general`／`video` 剩餘額度 | `MINIMAX_BASE_URL`（trim `/anthropic`） |
 
 - `ImageRequest.SubjectReferences` 是 provider-neutral 的 i2i 輸入：MiniMax 編成
   edits 的 `images[].image_url`（URL、`mm_file://` 或 data URI，最多 16 張）；`openaiimage` codec
