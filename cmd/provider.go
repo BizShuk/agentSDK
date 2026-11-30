@@ -39,6 +39,7 @@ var (
 	ProviderListModels     bool
 	ProviderCredentialKind string
 	ProviderTimeout        time.Duration
+	ProviderEffort         string
 
 	ProviderLyrics       string
 	ProviderAudioURL     string
@@ -122,6 +123,7 @@ Examples:
 			BaseURL:        ProviderBaseURL,
 			LookupEnv:      envLookup,
 			CredentialKind: ProviderCredentialKind,
+			Effort:         ProviderEffort,
 		}
 
 		// Catalog listing is a discovery surface, not a chat call: an
@@ -230,6 +232,8 @@ func init() {
 			"Matches agent/spec.Model.CredentialKind and core.CREDENTIAL_KIND_* constants.")
 	flags.DurationVar(&ProviderTimeout, "timeout", DEFAULT_PROVIDER_TIMEOUT,
 		"Request timeout.")
+	flags.StringVar(&ProviderEffort, "effort", string(provider.DEFAULT_EFFORT),
+		"Reasoning depth: low | medium | high | xhigh | max (chat; minimax only).")
 
 	flags.StringVar(&ProviderLyrics, "lyrics", "",
 		"Music lyrics; use newline characters between lines.")
@@ -269,6 +273,7 @@ func ResetFlags() {
 	ProviderListModels = false
 	ProviderCredentialKind = "auto"
 	ProviderTimeout = DEFAULT_PROVIDER_TIMEOUT
+	ProviderEffort = string(provider.DEFAULT_EFFORT)
 	ProviderLyrics = ""
 	ProviderAudioURL = ""
 	ProviderAudioFile = ""

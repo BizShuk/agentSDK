@@ -24,6 +24,10 @@ type Options struct {
 	// photo routinely needs minutes, far past any adapter default.
 	Timeout time.Duration
 
+	// Effort is the reasoning depth (low | medium | high | xhigh | max).
+	// Empty means DEFAULT_EFFORT; Resolve rejects anything else.
+	Effort string
+
 	// APIKeyEnv overrides which environment variable supplies the
 	// credential, for deployments that do not use the adapter's
 	// conventional name. Empty uses the entry's own list.
@@ -64,6 +68,9 @@ type ResolvedConfig struct {
 	// Timeout is the caller's per-request HTTP timeout. Zero means the
 	// adapter keeps its own default — see Options.Timeout.
 	Timeout time.Duration
+
+	// Effort is the validated reasoning depth, never empty.
+	Effort Effort
 }
 
 func (o Options) lookup(key string) string {
@@ -105,10 +112,15 @@ func (o Options) firstEnv(keys []string, override string) string {
 // question callers legitimately ask before building anything — a preflight
 // check, or a wizard showing which env var it found.
 func (o Options) Resolve(m Metadata) (ResolvedConfig, error) {
+	effort, err := ParseEffort(o.Effort)
+	if err != nil {
+		return ResolvedConfig{}, err
+	}
 	resolved := ResolvedConfig{
 		Model:   o.Model,
 		BaseURL: o.BaseURL,
 		Timeout: o.Timeout,
+		Effort:  effort,
 	}
 	if o.APIKey != "" {
 		resolved.Auth.APIKey = o.APIKey

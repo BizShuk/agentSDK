@@ -15,6 +15,12 @@ import "encoding/json"
 // Anthropic-compat surface — a stdlib HTTP wrapper is enough and avoids
 // pulling in a second SDK dependency for one provider.
 
+// OutputConfig carries the reasoning depth. Both M3 and M3.1-Flash accept
+// it; unknown values are rejected with error 2013.
+type OutputConfig struct {
+	Effort string `json:"effort,omitempty"`
+}
+
 // RequestBody is the POST /v1/messages wire shape we send.
 type RequestBody struct {
 	Model     string           `json:"model"`
@@ -23,6 +29,8 @@ type RequestBody struct {
 	Tools     []ToolUnionParam `json:"tools,omitempty"`
 	System    string           `json:"system,omitempty"`
 	Stream    bool             `json:"stream,omitempty"`
+
+	OutputConfig *OutputConfig `json:"output_config,omitempty"`
 }
 
 // Response is the POST /v1/messages non-stream response shape.

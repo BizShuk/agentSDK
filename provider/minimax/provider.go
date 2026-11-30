@@ -44,6 +44,7 @@ type Provider struct {
 	baseURL string
 	auth    core.Auth
 	model   string
+	effort  provider.Effort
 	client  *http.Client
 }
 
@@ -58,17 +59,21 @@ func New(cfg provider.ResolvedConfig) (*Provider, error) {
 	if cfg.Timeout <= 0 {
 		cfg.Timeout = defaultTimeout
 	}
+	if cfg.Effort == "" {
+		cfg.Effort = provider.DEFAULT_EFFORT
+	}
 	return &Provider{
 		baseURL: strings.TrimRight(cfg.BaseURL, "/"),
 		auth:    cfg.Auth,
 		model:   cfg.Model,
+		effort:  cfg.Effort,
 		client:  &http.Client{Timeout: cfg.Timeout},
 	}, nil
 }
 
 // Generate implements core.Provider.
 func (p *Provider) Generate(ctx context.Context, req core.ModelRequest) (core.ModelResult, error) {
-	body, err := toRequestBody(req, p.model)
+	body, err := toRequestBody(req, p.model, p.effort)
 	if err != nil {
 		return core.ModelResult{}, err
 	}
@@ -106,7 +111,7 @@ func (p *Provider) Generate(ctx context.Context, req core.ModelRequest) (core.Mo
 // Stream implements core.StreamProvider. Returns a channel of model chunks;
 // the terminal chunk carries Done=true.
 func (p *Provider) Stream(ctx context.Context, req core.ModelRequest) (<-chan core.ModelChunk, error) {
-	body, err := toRequestBody(req, p.model)
+	body, err := toRequestBody(req, p.model, p.effort)
 	if err != nil {
 		return nil, err
 	}
@@ -171,11 +176,12 @@ func (p *Provider) applyHeaders(req *http.Request, override core.Auth, stream bo
 // toRequestBody translates core.ModelRequest → minimax RequestBody.
 // System messages are lifted to the top-level `system` field per the
 // Anthropic-Messages convention; user/assistant messages keep their role.
-func toRequestBody(req core.ModelRequest, model string) (RequestBody, error) {
+func toRequestBody(req core.ModelRequest, model string, effort provider.Effort) (RequestBody, error) {
 	body := RequestBody{
-		Model:     model,
-		MaxTokens: maxTokensOrDefault(req),
-		Stream:    false,
+		Model:        model,
+		MaxTokens:    maxTokensOrDefault(req),
+		Stream:       false,
+		OutputConfig: &OutputConfig{Effort: string(effort)},
 	}
 	for _, m := range req.Messages {
 		if m.Role == core.ROLE_SYSTEM {
