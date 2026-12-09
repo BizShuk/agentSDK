@@ -56,6 +56,7 @@ func (a *accountingAdapter) Generate(
 		return result, err
 	}
 	result.Cost = a.cost(result.Cost, result.Usage)
+	recordUsage(ctx, a.providerName, a.modelName, result.Usage, result.Cost)
 	return result, nil
 }
 
@@ -73,6 +74,7 @@ func (a *accountingAdapter) Stream(
 		for chunk := range input {
 			if chunk.Done {
 				chunk.Cost = a.cost(chunk.Cost, chunk.Usage)
+				recordUsage(ctx, a.providerName, a.modelName, chunk.Usage, chunk.Cost)
 			}
 			select {
 			case <-ctx.Done():
@@ -143,7 +145,7 @@ func (a *imageAccounting) GenerateImage(
 	if result.Usage.TotalTokens == 0 {
 		result.Usage.TotalTokens = result.Usage.InputTokens + result.Usage.OutputTokens
 	}
-	result.Cost = accountingCost(result.Cost, a.providerName, requestModel(a.modelName, req.Model), core.TokenUsage{
+	result.Cost = accountingCost(result.Cost, a.providerName, a.modelName, core.TokenUsage{
 		InputTokens:  result.Usage.InputTokens,
 		OutputTokens: result.Usage.OutputTokens,
 		TotalTokens:  result.Usage.TotalTokens,
@@ -187,7 +189,7 @@ func (a *musicAccounting) GenerateMusic(
 		result.Usage.DurationMilliseconds = result.Info.DurationMilliseconds
 	}
 	result.Cost = accountingCost(
-		result.Cost, a.providerName, requestModel(a.modelName, req.Model), core.TokenUsage{}, a.snapshot,
+		result.Cost, a.providerName, a.modelName, core.TokenUsage{}, a.snapshot,
 	)
 	return result, nil
 }
@@ -238,7 +240,7 @@ func (a *transcriberAccounting) Transcribe(
 		result.Usage.AudioDurationMilliseconds = req.Audio.DurationMilliseconds
 	}
 	result.Cost = accountingCost(
-		result.Cost, a.providerName, requestModel(a.modelName, req.Model), core.TokenUsage{}, a.snapshot,
+		result.Cost, a.providerName, a.modelName, core.TokenUsage{}, a.snapshot,
 	)
 	return result, nil
 }
@@ -265,7 +267,7 @@ func (a *speechAccounting) GenerateSpeech(
 		result.Usage.AudioDurationMilliseconds = result.Info.DurationMs
 	}
 	result.Cost = accountingCost(
-		result.Cost, a.providerName, requestModel(a.modelName, req.Model), core.TokenUsage{}, a.snapshot,
+		result.Cost, a.providerName, a.modelName, core.TokenUsage{}, a.snapshot,
 	)
 	return result, nil
 }
@@ -439,7 +441,7 @@ func (a *translatorAccounting) Translate(
 		return result, err
 	}
 	result.Cost = accountingCost(
-		result.Cost, a.providerName, requestModel(a.modelName, req.Model), result.Usage, a.snapshot,
+		result.Cost, a.providerName, a.modelName, result.Usage, a.snapshot,
 	)
 	return result, nil
 }
