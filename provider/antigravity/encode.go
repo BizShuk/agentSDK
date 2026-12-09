@@ -41,7 +41,7 @@ func buildRequest(req core.ModelRequest, model, project, sessionID, requestID st
 	inner := GenerateRequest{
 		Contents:          contents,
 		SystemInstruction: systemInstruction(req.Messages),
-		GenerationConfig:  generationConfig(req, model),
+		GenerationConfig:  generationConfig(req.Options, model),
 		SessionID:         sessionID,
 	}
 	if len(req.Tools) > 0 {
@@ -240,12 +240,16 @@ func toDeclarations(specs []core.ToolSpec) []FunctionDeclaration {
 }
 
 // generationConfig assembles sampling and thinking controls for one call.
-func generationConfig(req core.ModelRequest, model string) *GenerationConfig {
+// Effort has no field here: the gateway encodes depth in the model id
+// (gemini-3.6-flash-high).
+func generationConfig(options core.ModelOptions, model string) *GenerationConfig {
 	cfg := &GenerationConfig{
-		MaxOutputTokens: req.MaxTokens,
-		StopSequences:   req.StopReasons,
+		MaxOutputTokens: options.MaxTokens,
+		StopSequences:   options.StopSequences,
+		Temperature:     options.Temperature,
+		TopP:            options.TopP,
 	}
-	if cfg.MaxOutputTokens <= 0 {
+	if cfg.MaxOutputTokens <= 0 && !isGeminiModel(model) {
 		cfg.MaxOutputTokens = DEFAULT_MAX_TOKENS
 	}
 
@@ -254,6 +258,8 @@ func generationConfig(req core.ModelRequest, model string) *GenerationConfig {
 		// no thinking config at all
 
 	case isClaudeModel(model):
+		// Claude rejects sampling controls while thinking is on.
+		cfg.Temperature, cfg.TopP = nil, nil
 		cfg.ThinkingConfig = ClaudeThinkingConfig{
 			IncludeThoughts: true,
 			ThinkingBudget:  CLAUDE_THINKING_BUDGET,

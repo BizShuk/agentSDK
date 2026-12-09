@@ -31,6 +31,9 @@ const defaultModel = "claude-opus-5-5"
 
 // Provider implements core.Provider against the Anthropic API.
 type Provider struct {
+	// options are construction-time defaults; req.Options overrides them.
+	options core.ModelOptions
+
 	client   *anthropic.Client
 	model    anthropic.Model
 	auth     core.Auth // resolved at construction; honors req.Auth overrides per call
@@ -51,6 +54,7 @@ func New(cfg provider.ResolvedConfig) (*Provider, error) {
 	}
 	client := anthropic.NewClient(clientOpts...)
 	return &Provider{
+		options:  cfg.ModelOptions,
 		client:   &client,
 		model:    anthropic.Model(cfg.Model),
 		auth:     cfg.Auth,
@@ -118,10 +122,18 @@ func (p *Provider) buildRequestBody(req core.ModelRequest) (RequestBody, error) 
 	if err != nil {
 		return RequestBody{}, err
 	}
+	options := supportedOptions(p.options.Merge(req.Options), string(p.model))
 	out := RequestBody{
 		Model:     string(p.model),
-		MaxTokens: maxTokensOrDefault(req),
+		MaxTokens: maxTokensOrDefault(options),
 		Messages:  messages,
+
+		Temperature:   options.Temperature,
+		TopP:          options.TopP,
+		StopSequences: options.StopSequences,
+	}
+	if options.Effort != "" {
+		out.OutputConfig = &OutputConfig{Effort: string(options.Effort)}
 	}
 	if len(req.Tools) > 0 {
 		out.Tools = toToolParams(req.Tools)

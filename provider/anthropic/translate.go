@@ -119,6 +119,16 @@ func toSDKParams(body RequestBody) (anthropic.MessageNewParams, error) {
 	var params anthropic.MessageNewParams
 	params.Model = anthropic.Model(body.Model)
 	params.MaxTokens = int64(body.MaxTokens)
+	params.StopSequences = body.StopSequences
+	if body.Temperature != nil {
+		params.Temperature = anthropic.Float(*body.Temperature)
+	}
+	if body.TopP != nil {
+		params.TopP = anthropic.Float(*body.TopP)
+	}
+	if body.OutputConfig != nil {
+		params.OutputConfig.Effort = anthropic.OutputConfigEffort(body.OutputConfig.Effort)
+	}
 	if body.System != "" {
 		params.System = []anthropic.TextBlockParam{{Text: body.System}}
 	}
@@ -237,12 +247,12 @@ func stringifyJSON(raw json.RawMessage) string {
 	return string(out)
 }
 
-// maxTokensOrDefault returns req.MaxTokens, or 4096 when unset. The
+// maxTokensOrDefault returns options.MaxTokens, or 4096 when unset. The
 // Anthropic API rejects requests with max_tokens=0; 4096 is the smallest
 // value that satisfies Sonnet's hard requirement.
-func maxTokensOrDefault(req core.ModelRequest) int {
-	if req.MaxTokens > 0 {
-		return req.MaxTokens
+func maxTokensOrDefault(options core.ModelOptions) int {
+	if options.MaxTokens > 0 {
+		return options.MaxTokens
 	}
 	return 4096
 }

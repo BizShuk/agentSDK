@@ -240,7 +240,7 @@ func TestSystemPromptLifted(t *testing.T) {
 }
 
 func TestMaxTokensDefault(t *testing.T) {
-	// When req.MaxTokens is 0, we default to 4096 so the API never rejects
+	// When req.MaxTokens is 0, we default to 8096 so the API never rejects
 	// us with "max_tokens must be specified".
 	srv, _, seenBody := newFakeMinimax(t)
 	p, err := minimax.New(minimaxConfig(srv.URL, "sk-test"))
@@ -254,7 +254,7 @@ func TestMaxTokensDefault(t *testing.T) {
 	var sent map[string]any
 	require.NoError(t, json.Unmarshal([]byte(*seenBody), &sent))
 	// JSON numbers decode to float64.
-	assert.Equal(t, float64(4096), sent["max_tokens"])
+	assert.Equal(t, float64(8096), sent["max_tokens"])
 }
 
 func TestMaxTokensExplicit(t *testing.T) {
@@ -264,8 +264,8 @@ func TestMaxTokensExplicit(t *testing.T) {
 	require.NoError(t, err)
 
 	_, err = p.Generate(context.Background(), core.ModelRequest{
-		MaxTokens: 1024,
-		Messages:  []core.Message{{Role: core.ROLE_USER, Parts: []core.Part{{Kind: core.PART_KIND_PLAIN_TEXT, Text: "hi"}}}},
+		Options:  core.ModelOptions{MaxTokens: 1024},
+		Messages: []core.Message{{Role: core.ROLE_USER, Parts: []core.Part{{Kind: core.PART_KIND_PLAIN_TEXT, Text: "hi"}}}},
 	})
 	require.NoError(t, err)
 

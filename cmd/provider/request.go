@@ -23,9 +23,8 @@ type Request struct {
 	Options  provider.Options
 
 	// Chat.
-	System    string
-	MaxTokens int
-	Stream    bool
+	System string
+	Stream bool
 
 	// Music.
 	Lyrics       string

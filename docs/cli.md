@@ -13,6 +13,8 @@ go run . provider --list-models --provider minimax
 go run . provider "ping" --provider minimax
 go run . provider --stream "say hi in one word" --provider minimax
 go run . provider "ping" --provider minimax --json | jq
+go run . provider "ping" --provider google --effort low --max-tokens 8192 --temperature 0.2 --top-p 0.9 --stop END
+go run . provider "ping" --provider minimax --thinking=false   # chat options 沒給就用 provider default
 go run . provider "a paper fox" --provider google --type image
 go run . provider --provider elevenlabs --type transcribe --audio-file ./clip.mp3
 ```

@@ -77,6 +77,22 @@ result, err := generator.GenerateMusic(ctx, provider.MusicRequest{
 
 `result.Audio.URL` 是短效連結；需要 durable asset 時由 caller 及時下載保存。
 
+## Model Options
+
+`core.ModelOptions` 是 chat 的通用 generation options。`provider.Options.ModelOptions`
+（agent 設定檔為 `model.options`）套用到每次 request，`core.ModelRequest.Options` 逐欄覆寫。
+各 adapter 只送自己與所選 model 支援的欄位，其餘不上 wire；沒給的欄位使用 provider default。
+
+| Adapter | MaxTokens | Temperature / TopP | StopSequences | Thinking | Effort |
+| --- | --- | --- | --- | --- | --- |
+| `minimax` | ✅（API 必填，沒給送 8096） | —（API 忽略） | —（API 忽略） | ✅；預設關閉，僅 `MiniMax-M3` 有效，其餘 model 一律思考 | ✅；沒給送 `low`（vendor default 為 `max`）；`MiniMax-M3` 會忽略 |
+| `anthropic` | ✅（API 必填，沒給送 4096） | 僅 4.6 與更舊 model | ✅ | — | ✅；依舊 model 上限調降或省略 |
+| `codex` | — | — | — | — | ✅ |
+| `google` | ✅ | ✅ | ✅ | — | ✅；上限 `high`，Gemini 4 為 `xhigh` |
+| `grok` | ✅ | ✅ | —（reasoning model 回 400） | — | ✅；上限 `xhigh` |
+| `ollama` | ✅ | ✅ | ✅ | — | ✅ |
+| `antigravity` | ✅（非 Gemini 沒給送 4096） | ✅；Claude thinking model 除外 | ✅ | — | —（深度由 model id 決定） |
+
 ## Usage and Cost Accounting
 
 Chat、image、video、music、speech、transcribe、live 與 translate result 會攜帶
@@ -143,7 +159,7 @@ chat surface 無法表達的欄位一律`明確拒收`不靜默忽略，`Subject
 
 | Surface | Endpoint / 行為                                                                                                    | Base override             |
 | ------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------- |
-| Chat    | HTTP + SSE；vision 以 content blocks 編碼                                                                          | `MINIMAX_BASE_URL`        |
+| Chat    | HTTP + SSE；預設 `MiniMax-M3.1-Flash`；vision 以 content blocks 編碼                                                                          | `MINIMAX_BASE_URL`        |
 | Image   | H3：無 reference 打 `/v1/images/generations`，有 `SubjectReferences` 打 `/v1/images/edits`（JSON `images[{image_url}]`）；預設 `MiniMax-H3-Image`；`Size` 收 `W:H`（→ `aspect_ratio`）或 `WxH`／`auto`；`area`／`disable_prompt_enhanced` 走 `Extra`；不重試（非 idempotent），逾時 11 分 | `MINIMAX_IMAGE_BASE_URL`  |
 | Video   | H3 走 v2 task API（create / prompt enhance / regeneration / query / list / delete，預設 `MiniMax-H3` 768P 5s；需 Pay-as-you-go `sk-api-`，`sk-cp-` 訂閱金鑰回 `2068`）。Hailuo / S2V 走 legacy `/v1/video_generation`（`sk-cp-` 訂閱方案，預設 768P 6s）；query 在 v2 找不到 task 時改查 v1，並用 `/v1/files/retrieve` 換成下載連結與 `CreatedAt` | `MINIMAX_VIDEO_BASE_URL`  |
 | Music   | non-streaming text-to-music / cover；request validation、bounded response/error、typed API error                   | `MINIMAX_MUSIC_BASE_URL`  |

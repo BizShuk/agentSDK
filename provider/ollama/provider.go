@@ -26,6 +26,9 @@ const defaultTimeout = 300 * time.Second
 // Provider implements the generate and stream capabilities against an
 // OpenAI-compatible endpoint.
 type Provider struct {
+	// options are construction-time defaults; req.Options overrides them.
+	options core.ModelOptions
+
 	baseURL string
 	auth    core.Auth
 	model   string
@@ -44,6 +47,7 @@ func New(cfg provider.ResolvedConfig) (*Provider, error) {
 		cfg.Timeout = defaultTimeout
 	}
 	return &Provider{
+		options: cfg.ModelOptions,
 		baseURL: strings.TrimRight(cfg.BaseURL, "/"),
 		auth:    cfg.Auth,
 		model:   cfg.Model,
@@ -53,6 +57,7 @@ func New(cfg provider.ResolvedConfig) (*Provider, error) {
 
 // Generate sends a blocking Chat Completions request.
 func (p *Provider) Generate(ctx context.Context, req core.ModelRequest) (core.ModelResult, error) {
+	req.Options = p.options.Merge(req.Options)
 	raw, err := openaichat.EncodeRequest(req, p.model, false)
 	if err != nil {
 		return core.ModelResult{}, fmt.Errorf("ollama: %w", err)
@@ -95,6 +100,7 @@ func (p *Provider) Generate(ctx context.Context, req core.ModelRequest) (core.Mo
 
 // Stream sends a streaming Chat Completions request.
 func (p *Provider) Stream(ctx context.Context, req core.ModelRequest) (<-chan core.ModelChunk, error) {
+	req.Options = p.options.Merge(req.Options)
 	raw, err := openaichat.EncodeRequest(req, p.model, true)
 	if err != nil {
 		return nil, fmt.Errorf("ollama: %w", err)

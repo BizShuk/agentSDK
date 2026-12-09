@@ -28,8 +28,7 @@ func TestRunInstructionForwardsCanonicalModelRequest(t *testing.T) {
 			Parameters: map[string]any{"type": "object"},
 			Risk:       core.RISK_LEVEL_LOW,
 		}},
-		MaxTokens:   321,
-		StopReasons: []string{"stop"},
+		Options: core.ModelOptions{MaxTokens: 321, StopSequences: []string{"stop"}},
 		Auth: core.Auth{
 			Bearer:  "token",
 			Headers: map[string]string{"x-request-auth": "forwarded"},

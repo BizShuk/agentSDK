@@ -17,6 +17,10 @@ type RequestBody struct {
 	MaxTokens int           `json:"max_tokens,omitempty"`
 	Stream    bool          `json:"stream,omitempty"`
 	Tools     []ToolDef     `json:"tools,omitempty"`
+
+	Temperature     *float64 `json:"temperature,omitempty"`
+	TopP            *float64 `json:"top_p,omitempty"`
+	ReasoningEffort string   `json:"reasoning_effort,omitempty"`
 }
 
 // ChatMessage is one element of request.messages.

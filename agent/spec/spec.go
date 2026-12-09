@@ -19,6 +19,8 @@
 // 2026-07-22-agent-skeleton-config-opt-in.md).
 package spec
 
+import "github.com/bizshuk/agentsdk/core"
+
 // Config is the whole declarative surface. Every field is serializable;
 // anything that cannot be spelled in JSON (a live Provider, a closure
 // hook, a custom tool) is injected through agent.Option instead.
@@ -74,6 +76,10 @@ type Model struct {
 	// startup with an explicit error. Empty matches the cmd-line
 	// `provider --credential-kind auto` default.
 	CredentialKind string `json:"credential_kind,omitempty"`
+
+	// Options are the generation controls for every model call. Empty
+	// fields use the provider's own default.
+	Options core.ModelOptions `json:"options,omitzero"`
 }
 
 // Reasoning carries the two independent planning decisions.

@@ -19,7 +19,7 @@ func Chat(ctx context.Context, req Request, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	modelReq := buildModelRequest(req.Prompt, req.System, req.MaxTokens)
+	modelReq := buildModelRequest(req.Prompt, req.System)
 	if req.Stream {
 		return runStream(ctx, prov, modelReq, out, req.JSON)
 	}
@@ -28,7 +28,7 @@ func Chat(ctx context.Context, req Request, out io.Writer) error {
 
 // buildModelRequest turns a CLI prompt into a single-turn core.ModelRequest.
 // The system message is optional; parts default to plain text.
-func buildModelRequest(prompt, system string, maxTokens int) core.ModelRequest {
+func buildModelRequest(prompt, system string) core.ModelRequest {
 	msgs := []core.Message{}
 	if sys := strings.TrimSpace(system); sys != "" {
 		msgs = append(msgs, core.Message{
@@ -42,7 +42,7 @@ func buildModelRequest(prompt, system string, maxTokens int) core.ModelRequest {
 		Parts: []core.Part{{Kind: core.PART_KIND_PLAIN_TEXT, Text: prompt}},
 		Ts:    time.Now().UTC(),
 	})
-	return core.ModelRequest{Messages: msgs, MaxTokens: maxTokens}
+	return core.ModelRequest{Messages: msgs}
 }
 
 func runGenerate(ctx context.Context, prov core.Provider, req core.ModelRequest,

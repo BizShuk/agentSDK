@@ -119,6 +119,8 @@ type FunctionCallingConfig struct {
 type GenerationConfig struct {
 	MaxOutputTokens int      `json:"maxOutputTokens,omitempty"`
 	StopSequences   []string `json:"stopSequences,omitempty"`
+	Temperature     *float64 `json:"temperature,omitempty"`
+	TopP            *float64 `json:"topP,omitempty"`
 	ThinkingConfig  any      `json:"thinkingConfig,omitempty"`
 }
 

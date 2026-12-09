@@ -15,8 +15,8 @@ import "encoding/json"
 // Anthropic-compat surface — a stdlib HTTP wrapper is enough and avoids
 // pulling in a second SDK dependency for one provider.
 
-// OutputConfig carries the reasoning depth. Both M3 and M3.1-Flash accept
-// it; unknown values are rejected with error 2013.
+// OutputConfig carries the reasoning depth. M3 accepts but ignores it;
+// unknown values are rejected with error 2013.
 type OutputConfig struct {
 	Effort string `json:"effort,omitempty"`
 }
@@ -30,7 +30,8 @@ type RequestBody struct {
 	System    string           `json:"system,omitempty"`
 	Stream    bool             `json:"stream,omitempty"`
 
-	OutputConfig *OutputConfig `json:"output_config,omitempty"`
+	OutputConfig *OutputConfig   `json:"output_config,omitempty"`
+	Thinking     *ThinkingConfig `json:"thinking,omitempty"`
 }
 
 // Response is the POST /v1/messages non-stream response shape.
@@ -99,4 +100,9 @@ type ToolUnionParam struct {
 type Usage struct {
 	InputTokens  int `json:"input_tokens"`
 	OutputTokens int `json:"output_tokens"`
+}
+
+// ThinkingConfig switches reasoning on ("adaptive") or off ("disabled").
+type ThinkingConfig struct {
+	Type string `json:"type"`
 }

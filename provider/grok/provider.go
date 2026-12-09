@@ -39,6 +39,9 @@ const defaultTimeout = 120 * time.Second
 // Provider implements model generation, model streaming, and image generation
 // against the xAI Grok API.
 type Provider struct {
+	// options are construction-time defaults; req.Options overrides them.
+	options core.ModelOptions
+
 	baseURL string
 	// auth holds whichever credential class the constructor was given.
 	// Bearer outranks APIKey inside core.Auth.Token, so the OAuth path
@@ -62,6 +65,7 @@ func New(cfg provider.ResolvedConfig) (*Provider, error) {
 		cfg.Timeout = defaultTimeout
 	}
 	return &Provider{
+		options:     cfg.ModelOptions,
 		baseURL:     strings.TrimRight(cfg.BaseURL, "/"),
 		auth:        cfg.Auth,
 		model:       cfg.Model,
@@ -77,15 +81,7 @@ func (p *Provider) Generate(ctx context.Context, req core.ModelRequest) (core.Mo
 	if err != nil {
 		return core.ModelResult{}, err
 	}
-	body := RequestBody{
-		Model:     p.model,
-		MaxTokens: maxTokensOrDefault(req),
-		Messages:  messages,
-		Stream:    false,
-	}
-	if len(req.Tools) > 0 {
-		body.Tools = toToolDefs(req.Tools)
-	}
+	body := p.requestBody(req, messages, false)
 	if err := body.Validate(); err != nil {
 		return core.ModelResult{}, err
 	}
@@ -124,14 +120,7 @@ func (p *Provider) Stream(ctx context.Context, req core.ModelRequest) (<-chan co
 	if err != nil {
 		return nil, err
 	}
-	body := RequestBody{
-		Model:    p.model,
-		Messages: messages,
-		Stream:   true,
-	}
-	if len(req.Tools) > 0 {
-		body.Tools = toToolDefs(req.Tools)
-	}
+	body := p.requestBody(req, messages, true)
 	if err := body.Validate(); err != nil {
 		return nil, err
 	}
@@ -333,9 +322,22 @@ func fromResponse(cr Response) core.ModelResult {
 	return out.NormalizeContent()
 }
 
-func maxTokensOrDefault(req core.ModelRequest) int {
-	if req.MaxTokens > 0 {
-		return req.MaxTokens
+// requestBody assembles the wire body shared by Generate and Stream. Stop
+// sequences are left out because reasoning models answer them with a 400;
+// xhigh is the deepest effort the API defines.
+func (p *Provider) requestBody(req core.ModelRequest, messages []ChatMessage, stream bool) RequestBody {
+	options := p.options.Merge(req.Options)
+	body := RequestBody{
+		Model:           p.model,
+		Messages:        messages,
+		MaxTokens:       options.MaxTokens,
+		Stream:          stream,
+		Temperature:     options.Temperature,
+		TopP:            options.TopP,
+		ReasoningEffort: string(options.Effort.AtMost(core.EFFORT_XHIGH)),
 	}
-	return 4096
+	if len(req.Tools) > 0 {
+		body.Tools = toToolDefs(req.Tools)
+	}
+	return body
 }

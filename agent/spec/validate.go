@@ -49,6 +49,9 @@ func (c Config) Validate() error {
 	// Validate"; credential_kind allows "" on purpose (it means "auto"),
 	// so the check is inlined here instead.
 	credKinds := Values(VariantChoices("model.credential_kind"))
+	if _, err := core.ParseEffort(string(c.Model.Options.Effort)); err != nil {
+		add("spec: model.options.effort: %v", err)
+	}
 	if c.Model.CredentialKind != "" && !slices.Contains(credKinds, c.Model.CredentialKind) {
 		add("spec: unknown model.credential_kind %q (want one of %v)", c.Model.CredentialKind, credKinds)
 	}

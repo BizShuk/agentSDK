@@ -31,7 +31,11 @@ import (
 	"github.com/bizshuk/agentsdk/provider"
 )
 
-const defaultModel = "MiniMax-M3"
+const defaultModel = "MiniMax-M3.1-Flash"
+
+// defaultEffort replaces the vendor default (max), which can spend the whole
+// max_tokens budget on thinking and return no text.
+const defaultEffort = core.EFFORT_LOW
 
 // defaultTimeout bounds a single blocking request when the caller does not
 // set Options.Timeout.
@@ -41,10 +45,12 @@ const defaultTimeout = 120 * time.Second
 // API. We avoid anthropic-sdk-go here because minimax is a thin compat
 // surface — stdlib HTTP is enough and keeps the dependency footprint small.
 type Provider struct {
+	// options are construction-time defaults; req.Options overrides them.
+	options core.ModelOptions
+
 	baseURL string
 	auth    core.Auth
 	model   string
-	effort  provider.Effort
 	client  *http.Client
 }
 
@@ -59,21 +65,18 @@ func New(cfg provider.ResolvedConfig) (*Provider, error) {
 	if cfg.Timeout <= 0 {
 		cfg.Timeout = defaultTimeout
 	}
-	if cfg.Effort == "" {
-		cfg.Effort = provider.DEFAULT_EFFORT
-	}
 	return &Provider{
+		options: cfg.ModelOptions,
 		baseURL: strings.TrimRight(cfg.BaseURL, "/"),
 		auth:    cfg.Auth,
 		model:   cfg.Model,
-		effort:  cfg.Effort,
 		client:  &http.Client{Timeout: cfg.Timeout},
 	}, nil
 }
 
 // Generate implements core.Provider.
 func (p *Provider) Generate(ctx context.Context, req core.ModelRequest) (core.ModelResult, error) {
-	body, err := toRequestBody(req, p.model, p.effort)
+	body, err := toRequestBody(req, p.model, p.options.Merge(req.Options))
 	if err != nil {
 		return core.ModelResult{}, err
 	}
@@ -111,7 +114,7 @@ func (p *Provider) Generate(ctx context.Context, req core.ModelRequest) (core.Mo
 // Stream implements core.StreamProvider. Returns a channel of model chunks;
 // the terminal chunk carries Done=true.
 func (p *Provider) Stream(ctx context.Context, req core.ModelRequest) (<-chan core.ModelChunk, error) {
-	body, err := toRequestBody(req, p.model, p.effort)
+	body, err := toRequestBody(req, p.model, p.options.Merge(req.Options))
 	if err != nil {
 		return nil, err
 	}
@@ -176,13 +179,20 @@ func (p *Provider) applyHeaders(req *http.Request, override core.Auth, stream bo
 // toRequestBody translates core.ModelRequest → minimax RequestBody.
 // System messages are lifted to the top-level `system` field per the
 // Anthropic-Messages convention; user/assistant messages keep their role.
-func toRequestBody(req core.ModelRequest, model string, effort provider.Effort) (RequestBody, error) {
+func toRequestBody(req core.ModelRequest, model string, options core.ModelOptions) (RequestBody, error) {
 	body := RequestBody{
-		Model:        model,
-		MaxTokens:    maxTokensOrDefault(req),
-		Stream:       false,
-		OutputConfig: &OutputConfig{Effort: string(effort)},
+		Model:     model,
+		MaxTokens: maxTokensOrDefault(options),
+		Stream:    false,
 	}
+	// temperature, top_p and stop_sequences are accepted but have no effect
+	// on this API, so they are never sent.
+	effort := options.Effort
+	if effort == "" {
+		effort = defaultEffort
+	}
+	body.OutputConfig = &OutputConfig{Effort: string(effort)}
+	body.Thinking = thinkingConfig(options.Thinking, model)
 	for _, m := range req.Messages {
 		if m.Role == core.ROLE_SYSTEM {
 			for _, c := range m.Parts {
@@ -340,11 +350,25 @@ func encodeToolResultContent(output any) json.RawMessage {
 	return raw
 }
 
-// maxTokensOrDefault returns req.MaxTokens or 4096 when unset. The
+// maxTokensOrDefault returns options.MaxTokens or 8096 when unset. The
 // Anthropic-Messages API requires max_tokens > 0, so we always send a value.
-func maxTokensOrDefault(req core.ModelRequest) int {
-	if req.MaxTokens > 0 {
-		return req.MaxTokens
+func maxTokensOrDefault(options core.ModelOptions) int {
+	if options.MaxTokens > 0 {
+		return options.MaxTokens
 	}
-	return 4096
+	return 8096
+}
+
+// thinkingConfig maps the neutral switch; unset means off. Only MiniMax-M3 can turn thinking
+// off; the always-thinking models answer "disabled" with a 400, so the
+// switch is left out there.
+func thinkingConfig(enabled *bool, model string) *ThinkingConfig {
+	switch {
+	case enabled != nil && *enabled:
+		return &ThinkingConfig{Type: "adaptive"}
+	case model == "MiniMax-M3":
+		return &ThinkingConfig{Type: "disabled"}
+	default:
+		return nil
+	}
 }

@@ -7,6 +7,18 @@
 日期優先沿用來源文字；來源未標日期時，採該項目首次出現於 Git history 的日期。
 本檔記錄歷史事實，識別符可能已在後續重構中改名或移除。
 
+## 2026-12-09
+
+### 通用 model options
+
+- 新增 `core.ModelOptions`（max tokens、temperature、top_p、stop sequences、thinking、
+  effort），各 chat adapter 挑選支援的欄位送出，沒給則用 provider default。
+- `core.ModelRequest` 的 `MaxTokens` / `StopReasons` 移入 `Options`；`provider.Options.Effort`
+  改為 `ModelOptions.Effort`，只有 minimax 沒給時送 `low`。
+- minimax 預設 chat model：`MiniMax-M3` → `MiniMax-M3.1-Flash`。預設 max tokens：4096 → 8096。
+  thinking 預設關閉（`MiniMax-M3.1-Flash` 不支援關閉）。
+- google / ollama / grok 沒給 max tokens 時不再送 4096；grok stream 現在會送 max tokens。
+
 ## 2026-11-22
 
 ### Live-first model catalog

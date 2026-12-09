@@ -109,7 +109,7 @@ func openAIChatRequest() core.ModelRequest {
 			Description: "add integers",
 			Parameters:  json.RawMessage(`{"type":"object","properties":{"a":{"type":"integer"},"b":{"type":"integer"}},"required":["a","b"]}`),
 		}},
-		MaxTokens: 321,
+		Options: core.ModelOptions{MaxTokens: 321},
 	}
 }
 

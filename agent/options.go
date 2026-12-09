@@ -55,6 +55,7 @@ func (b *builder) buildProvider(model Model) (core.Provider, error) {
 		BaseURL:        model.BaseURL,
 		APIKeyEnv:      model.APIKeyEnv,
 		CredentialKind: model.CredentialKind,
+		ModelOptions:   model.Options,
 	})
 }
 

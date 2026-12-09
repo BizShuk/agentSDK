@@ -55,8 +55,8 @@ func translateRequest(req provider.TranslateRequest) core.ModelRequest {
 			{Role: core.ROLE_SYSTEM, Parts: []core.Part{{Kind: core.PART_KIND_PLAIN_TEXT, Text: fmt.Sprintf(translateInstruction, req.TargetLanguage)}}},
 			{Role: core.ROLE_USER, Parts: []core.Part{{Kind: core.PART_KIND_PLAIN_TEXT, Text: req.Text}}},
 		},
-		MaxTokens: translateMaxTokens,
-		Auth:      req.Auth,
+		Options: core.ModelOptions{MaxTokens: translateMaxTokens},
+		Auth:    req.Auth,
 	}
 }
 

@@ -102,7 +102,7 @@ func spanAttributes(eff core.Instruction) []attribute.KeyValue {
 	if eff.CallModel != nil {
 		out = append(out,
 			attribute.String("agentsdk.model.request_id", eff.CallModel.RequestID),
-			attribute.Int("agentsdk.model.max_tokens", eff.CallModel.MaxTokens),
+			attribute.Int("agentsdk.model.max_tokens", eff.CallModel.Options.MaxTokens),
 		)
 	}
 	if eff.RequestApproval != nil {

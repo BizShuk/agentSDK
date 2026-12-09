@@ -74,7 +74,8 @@ const (
 
 // Request shaping constants.
 const (
-	// DEFAULT_MAX_TOKENS applies when core.ModelRequest carries none.
+	// DEFAULT_MAX_TOKENS applies to non-Gemini models when the caller
+	// gives no MaxTokens; Gemini falls back to its own default.
 	DEFAULT_MAX_TOKENS = 4096
 
 	// GEMINI_MAX_OUTPUT_TOKENS is the ceiling the gateway accepts for

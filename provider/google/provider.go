@@ -25,6 +25,9 @@ const defaultTimeout = 120 * time.Second
 // Provider implements model generation, model streaming, and image generation
 // against Google Generative AI's OpenAI-compatible endpoint.
 type Provider struct {
+	// options are construction-time defaults; req.Options overrides them.
+	options core.ModelOptions
+
 	baseURL     string
 	auth        core.Auth
 	model       string
@@ -45,6 +48,7 @@ func New(cfg provider.ResolvedConfig) (*Provider, error) {
 		cfg.Timeout = defaultTimeout
 	}
 	return &Provider{
+		options:     cfg.ModelOptions,
 		baseURL:     strings.TrimRight(cfg.BaseURL, "/"),
 		auth:        cfg.Auth,
 		model:       cfg.Model,
@@ -56,6 +60,7 @@ func New(cfg provider.ResolvedConfig) (*Provider, error) {
 
 // Generate sends a blocking Chat Completions request.
 func (p *Provider) Generate(ctx context.Context, req core.ModelRequest) (core.ModelResult, error) {
+	req.Options = supportedOptions(p.options.Merge(req.Options), p.model)
 	raw, err := openaichat.EncodeRequest(req, p.model, false)
 	if err != nil {
 		return core.ModelResult{}, fmt.Errorf("google: %w", err)
@@ -97,6 +102,7 @@ func (p *Provider) Generate(ctx context.Context, req core.ModelRequest) (core.Mo
 
 // Stream sends a streaming Chat Completions request.
 func (p *Provider) Stream(ctx context.Context, req core.ModelRequest) (<-chan core.ModelChunk, error) {
+	req.Options = supportedOptions(p.options.Merge(req.Options), p.model)
 	raw, err := openaichat.EncodeRequest(req, p.model, true)
 	if err != nil {
 		return nil, fmt.Errorf("google: %w", err)
@@ -117,6 +123,17 @@ func (p *Provider) Stream(ctx context.Context, req core.ModelRequest) (<-chan co
 		return nil, fmt.Errorf("google: http: %w", err)
 	}
 	return openaichat.ParseStream(ctx, resp.Body)
+}
+
+// supportedOptions lowers effort to the deepest level the model accepts:
+// xhigh exists from Gemini 4 on, and no Gemini model has max.
+func supportedOptions(options core.ModelOptions, model string) core.ModelOptions {
+	ceiling := core.EFFORT_HIGH
+	if strings.HasPrefix(model, "gemini-4") {
+		ceiling = core.EFFORT_XHIGH
+	}
+	options.Effort = options.Effort.AtMost(ceiling)
+	return options
 }
 
 func (p *Provider) applyHeaders(req *http.Request, override core.Auth, stream bool) {

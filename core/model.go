@@ -2,11 +2,13 @@ package core
 
 // ModelRequest is what runtime sends to a Provider.
 type ModelRequest struct {
-	RequestID   string     `json:"request_id,omitempty"`
-	Messages    []Message  `json:"messages"`
-	Tools       []ToolSpec `json:"tools,omitempty"`
-	MaxTokens   int        `json:"max_tokens,omitempty"`
-	StopReasons []string   `json:"stop_reasons,omitempty"`
+	RequestID string     `json:"request_id,omitempty"`
+	Messages  []Message  `json:"messages"`
+	Tools     []ToolSpec `json:"tools,omitempty"`
+
+	// Options overrides the provider's construction-time options field by
+	// field for this call.
+	Options ModelOptions `json:"options,omitzero"`
 
 	// Auth overrides the provider's built-in credential for this call.
 	// Empty value means to use the credential bound at construction time.

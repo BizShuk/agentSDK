@@ -10,7 +10,8 @@ import (
 )
 
 // EncodeRequest projects a provider-neutral model request into the OpenAI Chat
-// Completions JSON wire shape. To preserve the established adapter contract, an
+// Completions JSON wire shape. req.Options is encoded as given, so the adapter
+// resolves it to what its endpoint supports first. To preserve the established adapter contract, an
 // invalid raw tool schema produces an empty payload for upstream validation
 // instead of introducing a new local error.
 func EncodeRequest(req core.ModelRequest, model string, stream bool) ([]byte, error) {
@@ -21,8 +22,13 @@ func EncodeRequest(req core.ModelRequest, model string, stream bool) ([]byte, er
 	body := requestBody{
 		Model:     model,
 		Messages:  messages,
-		MaxTokens: maxTokensOrDefault(req),
+		MaxTokens: req.Options.MaxTokens,
 		Stream:    stream,
+
+		Temperature:     req.Options.Temperature,
+		TopP:            req.Options.TopP,
+		Stop:            req.Options.StopSequences,
+		ReasoningEffort: string(req.Options.Effort),
 	}
 	if len(req.Tools) > 0 {
 		body.Tools = toToolDefs(req.Tools)
@@ -211,13 +217,6 @@ func toToolDefs(specs []core.ToolSpec) []toolDef {
 		out = append(out, definition)
 	}
 	return out
-}
-
-func maxTokensOrDefault(req core.ModelRequest) int {
-	if req.MaxTokens > 0 {
-		return req.MaxTokens
-	}
-	return 4096
 }
 
 // marshalString deliberately preserves the adapters' previous lossy behavior:

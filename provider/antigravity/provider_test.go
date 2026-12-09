@@ -115,7 +115,7 @@ func TestGenerateNonThinkingModel(t *testing.T) {
 	require.NoError(t, err)
 
 	res, err := p.Generate(context.Background(), core.ModelRequest{
-		MaxTokens: 128,
+		Options: core.ModelOptions{MaxTokens: 128},
 		Messages: []core.Message{
 			{Role: core.ROLE_SYSTEM, Parts: []core.Part{{Kind: core.PART_KIND_PLAIN_TEXT, Text: "be terse"}}},
 			{Role: core.ROLE_USER, Parts: []core.Part{{Kind: core.PART_KIND_PLAIN_TEXT, Text: "hello"}}},

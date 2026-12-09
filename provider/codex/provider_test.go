@@ -261,8 +261,8 @@ func TestMaxOutputTokensStripped(t *testing.T) {
 	})
 	require.NoError(t, err)
 	_, err = p.Generate(context.Background(), core.ModelRequest{
-		Messages:  []core.Message{{Role: core.ROLE_USER, Parts: []core.Part{{Kind: core.PART_KIND_PLAIN_TEXT, Text: "x"}}}},
-		MaxTokens: 4096,
+		Messages: []core.Message{{Role: core.ROLE_USER, Parts: []core.Part{{Kind: core.PART_KIND_PLAIN_TEXT, Text: "x"}}}},
+		Options:  core.ModelOptions{MaxTokens: 4096},
 	})
 	require.NoError(t, err)
 	_, hasMaxOutputTokens := sawBody["max_output_tokens"]

@@ -45,12 +45,19 @@ type RequestBody struct {
 	// The following two fields are intentionally NOT serialized by
 	// Codex. MaxOutputTokens is stripped in provider.buildRequestBody
 	// (Codex rejects it). We keep the field declaration here as
-	// documentation only — callers should set it via req.MaxTokens,
+	// documentation only — callers set it via ModelOptions.MaxTokens,
 	// which the provider drops.
 	//
 	// ParallelToolCalls is set only when the model is a "lite" model
 	// (see IsLiteModel).
 	ParallelToolCalls *bool `json:"parallel_tool_calls,omitempty"`
+
+	Reasoning *ReasoningConfig `json:"reasoning,omitempty"`
+}
+
+// ReasoningConfig carries the reasoning depth.
+type ReasoningConfig struct {
+	Effort string `json:"effort,omitempty"`
 }
 
 // InputItem is one element of request.input.

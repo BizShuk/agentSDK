@@ -14,6 +14,7 @@ import (
 	"os"
 
 	providercli "github.com/bizshuk/agentsdk/cmd/provider"
+	"github.com/bizshuk/agentsdk/core"
 	"github.com/bizshuk/agentsdk/provider"
 	_ "github.com/bizshuk/agentsdk/provider/all"
 	gosdkconfig "github.com/bizshuk/gosdk/config"
@@ -40,6 +41,10 @@ var (
 	ProviderCredentialKind string
 	ProviderTimeout        time.Duration
 	ProviderEffort         string
+	ProviderTemperature    float64
+	ProviderTopP           float64
+	ProviderStop           []string
+	ProviderThinking       bool
 
 	ProviderLyrics       string
 	ProviderAudioURL     string
@@ -123,7 +128,7 @@ Examples:
 			BaseURL:        ProviderBaseURL,
 			LookupEnv:      envLookup,
 			CredentialKind: ProviderCredentialKind,
-			Effort:         ProviderEffort,
+			ModelOptions:   modelOptions(cmd.Flags()),
 		}
 
 		// Catalog listing is a discovery surface, not a chat call: an
@@ -145,7 +150,6 @@ Examples:
 			JSON:         ProviderAsJSON,
 			Options:      options,
 			System:       ProviderSystem,
-			MaxTokens:    ProviderMaxTokens,
 			Stream:       ProviderStream,
 			Lyrics:       ProviderLyrics,
 			OutputFormat: ProviderOutputFormat,
@@ -232,8 +236,16 @@ func init() {
 			"Matches agent/spec.Model.CredentialKind and core.CREDENTIAL_KIND_* constants.")
 	flags.DurationVar(&ProviderTimeout, "timeout", DEFAULT_PROVIDER_TIMEOUT,
 		"Request timeout.")
-	flags.StringVar(&ProviderEffort, "effort", string(provider.DEFAULT_EFFORT),
-		"Reasoning depth: low | medium | high | xhigh | max (chat; minimax only).")
+	flags.StringVar(&ProviderEffort, "effort", "",
+		"Reasoning depth: low | medium | high | xhigh | max; empty = provider default (chat only).")
+	flags.Float64Var(&ProviderTemperature, "temperature", 0,
+		"Sampling temperature; unset = provider default (chat only).")
+	flags.Float64Var(&ProviderTopP, "top-p", 0,
+		"Nucleus sampling; unset = provider default (chat only).")
+	flags.StringArrayVar(&ProviderStop, "stop", nil,
+		"Stop sequence; repeat for more than one (chat only).")
+	flags.BoolVar(&ProviderThinking, "thinking", false,
+		"Turn thinking on, or off with --thinking=false; unset = provider default (chat only).")
 
 	flags.StringVar(&ProviderLyrics, "lyrics", "",
 		"Music lyrics; use newline characters between lines.")
@@ -259,6 +271,27 @@ func init() {
 		"Generated music format (mp3 | wav | pcm), or the transcribe source format.")
 }
 
+// modelOptions collects the chat controls. Zero is a meaningful temperature
+// and false a meaningful thinking switch, so those count only when the flag
+// was actually given.
+func modelOptions(flags *pflag.FlagSet) core.ModelOptions {
+	options := core.ModelOptions{
+		MaxTokens:     ProviderMaxTokens,
+		StopSequences: ProviderStop,
+		Effort:        core.Effort(ProviderEffort),
+	}
+	if flags.Changed("temperature") {
+		options.Temperature = &ProviderTemperature
+	}
+	if flags.Changed("top-p") {
+		options.TopP = &ProviderTopP
+	}
+	if flags.Changed("thinking") {
+		options.Thinking = &ProviderThinking
+	}
+	return options
+}
+
 // ResetFlags resets ProviderCmd flag state for clean test execution.
 func ResetFlags() {
 	ProviderName = provider.DEFAULT_NAME
@@ -273,7 +306,7 @@ func ResetFlags() {
 	ProviderListModels = false
 	ProviderCredentialKind = "auto"
 	ProviderTimeout = DEFAULT_PROVIDER_TIMEOUT
-	ProviderEffort = string(provider.DEFAULT_EFFORT)
+	ProviderEffort = ""
 	ProviderLyrics = ""
 	ProviderAudioURL = ""
 	ProviderAudioFile = ""
@@ -289,6 +322,10 @@ func ResetFlags() {
 
 	ProviderCmd.Flags().VisitAll(func(f *pflag.Flag) {
 		f.Changed = false
+		if list, ok := f.Value.(pflag.SliceValue); ok {
+			_ = list.Replace(nil)
+			return
+		}
 		_ = f.Value.Set(f.DefValue)
 	})
 	ProviderPricingRefreshCmd.Flags().VisitAll(func(f *pflag.Flag) {

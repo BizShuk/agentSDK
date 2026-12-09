@@ -5,12 +5,15 @@ package openaichat
 import "encoding/json"
 
 type requestBody struct {
-	Model       string        `json:"model"`
-	Messages    []chatMessage `json:"messages"`
-	MaxTokens   int           `json:"max_tokens,omitempty"`
-	Stream      bool          `json:"stream,omitempty"`
-	Temperature *float64      `json:"temperature,omitempty"`
-	Tools       []toolDef     `json:"tools,omitempty"`
+	Model           string        `json:"model"`
+	Messages        []chatMessage `json:"messages"`
+	MaxTokens       int           `json:"max_tokens,omitempty"`
+	Stream          bool          `json:"stream,omitempty"`
+	Temperature     *float64      `json:"temperature,omitempty"`
+	TopP            *float64      `json:"top_p,omitempty"`
+	Stop            []string      `json:"stop,omitempty"`
+	ReasoningEffort string        `json:"reasoning_effort,omitempty"`
+	Tools           []toolDef     `json:"tools,omitempty"`
 }
 
 // chatMessage is one outbound entry in the request messages array.

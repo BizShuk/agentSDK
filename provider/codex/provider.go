@@ -24,6 +24,9 @@ const defaultTimeout = 120 * time.Second
 // endpoint (chatgpt.com/backend-api/codex/responses). It is the
 // sole entry point for clients.
 type Provider struct {
+	// options are construction-time defaults; req.Options overrides them.
+	options core.ModelOptions
+
 	baseURL string
 	// auth carries the credential AND the Codex account id. The account
 	// id is a header (ChatGPT-Account-ID), so core.Auth.Headers is its
@@ -46,6 +49,7 @@ func New(cfg provider.ResolvedConfig) (*Provider, error) {
 		cfg.Timeout = defaultTimeout
 	}
 	return &Provider{
+		options: cfg.ModelOptions,
 		baseURL: strings.TrimRight(cfg.BaseURL, "/"),
 		auth:    cfg.Auth,
 		model:   cfg.Model,
@@ -162,7 +166,7 @@ func (p *Provider) Stream(ctx context.Context, req core.ModelRequest) (<-chan co
 //     top-level Instructions field
 //   - force Stream=true, Store=false
 //   - STRIP max_output_tokens (Codex rejects it; we intentionally
-//     drop req.MaxTokens — see buildRequestBody)
+//     drop ModelOptions.MaxTokens — see buildRequestBody)
 //   - for lite models (IsLiteModel), force parallel_tool_calls=false
 //
 // The function rejects provider-specific reasoning metadata that the
@@ -185,9 +189,11 @@ func (p *Provider) buildRequestBody(req core.ModelRequest) (RequestBody, error) 
 		v := false
 		body.ParallelToolCalls = &v
 	}
-	// intentionally NOT forwarding req.MaxTokens — Codex rejects
-	// max_output_tokens on the wire, so the field is silently
-	// dropped here.
+	// Effort is the only generation control the Codex request carries;
+	// it rejects max_output_tokens and has no sampling or stop fields.
+	if effort := p.options.Merge(req.Options).Effort; effort != "" {
+		body.Reasoning = &ReasoningConfig{Effort: string(effort)}
+	}
 	return body, nil
 }
 

@@ -47,6 +47,9 @@ const DEFAULT_TIMEOUT = 300 * time.Second
 
 // Provider implements core.Provider against the Cloud Code gateway.
 type Provider struct {
+	// options are construction-time defaults; req.Options overrides them.
+	options core.ModelOptions
+
 	// hosts is the endpoint fallback chain, tried in order. A caller who
 	// pinned a base URL gets a chain of one — naming a host means that
 	// host, not "that one and then Google's".
@@ -104,6 +107,7 @@ func NewForHosts(hosts []string, cfg provider.ResolvedConfig) *Provider {
 		}
 	}
 	return &Provider{
+		options:   cfg.ModelOptions,
 		hosts:     trimmed,
 		auth:      cfg.Auth,
 		model:     cfg.Model,
@@ -211,6 +215,7 @@ func (p *Provider) buildBody(ctx context.Context, req core.ModelRequest, model s
 	if requestID == "" {
 		requestID = uuid.NewString()
 	}
+	req.Options = p.options.Merge(req.Options)
 	envelope, err := buildRequest(req, model, project, p.sessionID, "agent-"+requestID)
 	if err != nil {
 		return nil, err

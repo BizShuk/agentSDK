@@ -24,9 +24,10 @@ type Options struct {
 	// photo routinely needs minutes, far past any adapter default.
 	Timeout time.Duration
 
-	// Effort is the reasoning depth (low | medium | high | xhigh | max).
-	// Empty means DEFAULT_EFFORT; Resolve rejects anything else.
-	Effort string
+	// ModelOptions are the chat generation controls applied to every
+	// request; core.ModelRequest.Options overrides them per call. Fields
+	// left empty use the provider's own default.
+	ModelOptions core.ModelOptions
 
 	// APIKeyEnv overrides which environment variable supplies the
 	// credential, for deployments that do not use the adapter's
@@ -69,8 +70,9 @@ type ResolvedConfig struct {
 	// adapter keeps its own default — see Options.Timeout.
 	Timeout time.Duration
 
-	// Effort is the validated reasoning depth, never empty.
-	Effort Effort
+	// ModelOptions are the caller's generation controls — see
+	// Options.ModelOptions.
+	ModelOptions core.ModelOptions
 }
 
 func (o Options) lookup(key string) string {
@@ -112,16 +114,17 @@ func (o Options) firstEnv(keys []string, override string) string {
 // question callers legitimately ask before building anything — a preflight
 // check, or a wizard showing which env var it found.
 func (o Options) Resolve(m Metadata) (ResolvedConfig, error) {
-	effort, err := ParseEffort(o.Effort)
+	effort, err := core.ParseEffort(string(o.ModelOptions.Effort))
 	if err != nil {
-		return ResolvedConfig{}, err
+		return ResolvedConfig{}, fmt.Errorf("provider %q: %w", m.Label, err)
 	}
 	resolved := ResolvedConfig{
-		Model:   o.Model,
-		BaseURL: o.BaseURL,
-		Timeout: o.Timeout,
-		Effort:  effort,
+		Model:        o.Model,
+		BaseURL:      o.BaseURL,
+		Timeout:      o.Timeout,
+		ModelOptions: o.ModelOptions,
 	}
+	resolved.ModelOptions.Effort = effort
 	if o.APIKey != "" {
 		resolved.Auth.APIKey = o.APIKey
 	} else if o.Decorator == nil {
