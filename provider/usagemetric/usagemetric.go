@@ -17,9 +17,10 @@ import (
 	gosdkmetric "github.com/bizshuk/gosdk/v2/metric"
 )
 
-// PUSH_TIMEOUT bounds one background push so a slow metric store never
+// PUSH_TIMEOUT covers mDNS resolution of *.local (~2.4s) plus the remote
+// write; it bounds one background push so a slow metric store never
 // piles up goroutines.
-const PUSH_TIMEOUT = 2 * time.Second
+const PUSH_TIMEOUT = 15 * time.Second
 
 // Sender is the subset of gosdk's MetricService the recorder needs.
 type Sender interface {
