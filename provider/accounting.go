@@ -53,10 +53,11 @@ func (a *accountingAdapter) Generate(
 ) (core.ModelResult, error) {
 	result, err := a.adapter.Generate(ctx, req)
 	if err != nil {
+		recordUsage(ctx, a.providerName, a.modelName, core.TokenUsage{}, core.Cost{}, err)
 		return result, err
 	}
 	result.Cost = a.cost(result.Cost, result.Usage)
-	recordUsage(ctx, a.providerName, a.modelName, result.Usage, result.Cost)
+	recordUsage(ctx, a.providerName, a.modelName, result.Usage, result.Cost, nil)
 	return result, nil
 }
 
@@ -66,6 +67,7 @@ func (a *accountingAdapter) Stream(
 ) (<-chan core.ModelChunk, error) {
 	input, err := a.adapter.Stream(ctx, req)
 	if err != nil {
+		recordUsage(ctx, a.providerName, a.modelName, core.TokenUsage{}, core.Cost{}, err)
 		return nil, err
 	}
 	output := make(chan core.ModelChunk, 1)
@@ -74,7 +76,7 @@ func (a *accountingAdapter) Stream(
 		for chunk := range input {
 			if chunk.Done {
 				chunk.Cost = a.cost(chunk.Cost, chunk.Usage)
-				recordUsage(ctx, a.providerName, a.modelName, chunk.Usage, chunk.Cost)
+				recordUsage(ctx, a.providerName, a.modelName, chunk.Usage, chunk.Cost, nil)
 			}
 			select {
 			case <-ctx.Done():

@@ -25,6 +25,7 @@ const PUSH_TIMEOUT = 15 * time.Second
 // Sender is the subset of gosdk's MetricService the recorder needs.
 type Sender interface {
 	SendLLMTokenUsage(ctx context.Context, u gosdkmetric.LLMTokenUsage) error
+	SendMultiContext(ctx context.Context, metrics []gosdkmetric.Metric) error
 }
 
 // Recorder converts provider.UsageRecord into gosdk LLMTokenUsage samples.
@@ -53,6 +54,32 @@ func (r *Recorder) RecordUsage(ctx context.Context, rec provider.UsageRecord) {
 			slog.Warn("usagemetric: send llm token metric failed",
 				"service", usage.Service, "provider", usage.Provider,
 				"model", usage.Model, "operation", usage.Operation, "err", err)
+		}
+		if rec.Status != "" {
+			reqTags := map[string]string{
+				"service":   r.Service,
+				"provider":  rec.Provider,
+				"model":     rec.Model,
+				"operation": rec.Operation,
+				"status":    rec.Status,
+			}
+			for k, v := range rec.Tags {
+				if k != "" && v != "" {
+					if _, exists := reqTags[k]; !exists {
+						reqTags[k] = v
+					}
+				}
+			}
+			if err := r.Sender.SendMultiContext(pushCtx, []gosdkmetric.Metric{{
+				Name:  "llm_requests",
+				Time:  time.Now(),
+				Value: 1,
+				Tags:  reqTags,
+			}}); err != nil {
+				slog.Warn("usagemetric: send llm_requests metric failed",
+					"service", r.Service, "provider", rec.Provider,
+					"model", rec.Model, "operation", rec.Operation, "status", rec.Status, "err", err)
+			}
 		}
 	}()
 }

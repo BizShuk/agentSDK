@@ -18,6 +18,10 @@ func (c chanSender) SendLLMTokenUsage(_ context.Context, u gosdkmetric.LLMTokenU
 	return nil
 }
 
+func (c chanSender) SendMultiContext(_ context.Context, _ []gosdkmetric.Metric) error {
+	return nil
+}
+
 func TestConvertSubtractsCacheReadAndParsesCost(t *testing.T) {
 	got := Convert("vidnote", provider.UsageRecord{
 		Provider: "anthropic", Model: "claude-sonnet-5-5", Operation: "observe",

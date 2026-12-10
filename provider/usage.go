@@ -2,6 +2,8 @@ package provider
 
 import (
 	"context"
+	"errors"
+	"net"
 	"sync/atomic"
 
 	"github.com/bizshuk/agentsdk/core"
@@ -18,8 +20,9 @@ type UsageRecord struct {
 	// Tags are low-cardinality labels attached by the caller (e.g.
 	// prompt_version). Never put user ids or request ids here.
 	Tags  map[string]string
-	Usage core.TokenUsage
-	Cost  core.Cost
+	Usage  core.TokenUsage
+	Cost   core.Cost
+	Status string
 }
 
 // UsageRecorder receives every completed chat call made through an adapter
@@ -58,13 +61,14 @@ func WithUsageTags(ctx context.Context, tags map[string]string) context.Context 
 	return context.WithValue(ctx, usageTagsKey{}, tags)
 }
 
-func recordUsage(ctx context.Context, providerName, model string, usage core.TokenUsage, cost core.Cost) {
+func recordUsage(ctx context.Context, providerName, model string, usage core.TokenUsage, cost core.Cost, err error) {
 	box := usageRecorder.Load()
 	if box == nil {
 		return
 	}
-	if usage.InputTokens == 0 && usage.OutputTokens == 0 {
-		return
+	status := classifyStatus(err)
+	if err == nil && usage.InputTokens == 0 && usage.OutputTokens == 0 {
+		// Still record llm_requests on success even if token counts are 0.
 	}
 	operation, _ := ctx.Value(operationKey{}).(string)
 	if operation == "" {
@@ -78,5 +82,20 @@ func recordUsage(ctx context.Context, providerName, model string, usage core.Tok
 		Tags:      tags,
 		Usage:     usage,
 		Cost:      cost,
+		Status:    status,
 	})
+}
+
+func classifyStatus(err error) string {
+	if err == nil {
+		return "success"
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return "timeout"
+	}
+	var netErr net.Error
+	if errors.As(err, &netErr) && netErr.Timeout() {
+		return "timeout"
+	}
+	return "failure"
 }
