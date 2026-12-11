@@ -35,6 +35,13 @@ func DefaultCatalog() []provider.ModelSpec {
 			OutputModalities: []provider.Modality{provider.MODALITY_TEXT},
 			ContextWindow:    1000000, MaxTokens: 16384},
 
+		// MiniMax-M4 — always thinks; rejects thinking=disabled. ContextWindow / MaxTokens
+		// stay unset until the public docs confirm them.
+		{ID: "MiniMax-M4", Family: "MiniMax-M4", Reasoning: true,
+			Capabilities:     []provider.Capability{provider.CAPABILITY_CHAT},
+			InputModalities:  []provider.Modality{provider.MODALITY_TEXT},
+			OutputModalities: []provider.Modality{provider.MODALITY_TEXT}},
+
 		// MiniMax-H3-Image — images/generations (t2i) and images/edits
 		// (references), reached through provider.ImageGenerator. The prompt
 		// is bounded by characters (32,000); Highspeed shares every limit.
