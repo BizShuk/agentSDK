@@ -158,7 +158,7 @@ func (s Snapshot) Estimate(providerName, modelName string, usage core.TokenUsage
 // billed upstream: their cost is always free, never unpriced.
 func isLocalProvider(name string) bool {
 	switch strings.ToLower(strings.TrimSpace(name)) {
-	case "ollama", "funasr":
+	case "ollama", "funasr", "laya":
 		return true
 	}
 	return false

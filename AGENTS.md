@@ -22,8 +22,8 @@
   provider terminal semantics；Google／Ollama 共用 `openaichat`，Google／Grok 共用
   `openaiimage`，其餘 vendor payload DTO 保持 local。
 - Provider capability surface：media（`ImageGenerator`／`VideoGenerator`／
-  `MusicGenerator`／`Transcriber`／`SpeechGenerator`／`VoiceManager`）與 realtime（`LiveConnector`／
-  `Translator`）都留在 provider layer，不進 `core.Provider`。`VoiceManager`（design／clone／delete）
+  `MusicGenerator`／`Transcriber`／`SpeechGenerator`／`VoiceManager`）、realtime（`LiveConnector`／
+  `Translator`）與 typed decision（`Decider`）都留在 provider layer，不進 `core.Provider`。`VoiceManager`（design／clone／delete）
   是獨立 capability `voice` 而非 speech 的選配介面：speech 的 decorator／accounting 逐一列舉
   選配介面組合，再加三個會讓組合倍增。`Entry.NewX` /
   `provider.NewX` 是一致建構路徑，unsupported adapter 回 typed
@@ -38,19 +38,19 @@
   model-level support，`InputModalities` / `OutputModalities` 分別表示讀取與產生能力。
   consumer 以三者交集選擇 `Provider + Capability + Model`；catalog metadata 不負責
   request routing，選定 operation 後仍使用對應 typed constructor。
-- Provider accounting surface：chat、media、realtime 與 translation result 都回傳
+- Provider accounting surface：chat、media、realtime、translation 與 decision result 都回傳
   canonical `Usage` / `Cost` metadata；stream 只在 terminal chunk 回報一次。價格估算由
   `provider/pricing` 的 checked-in OpenRouter snapshot 擁有，local providers
-  （Ollama、FunASR）固定為 `free`，
+  （Ollama、FunASR、Laya）固定為 `free`，
   缺少 model identity、價格或必要計費維度時明確回 `unpriced`。
 - Reasoning content boundary：`core.Part` 以 `PART_KIND_REASONING` 表示可攜 reasoning
   文字，`ReasoningState` 保存 opaque continuation metadata。`ModelResult.Parts` 是有序
   canonical assistant content；無法表示 metadata 的 wire path 必須明確報錯。
 - `cmd/provider/` 是 `provider` 子指令的 per-type handler package：一檔一 type
-  （chat/image/music/speech/transcribe）+ matrix.go + catalog.go；cobra wiring、
+  （chat/image/music/speech/transcribe/decision）+ matrix.go + catalog.go；cobra wiring、
   flags 與 dispatch 留在 `cmd/provider.go`（集合式 cmd package）。handler 各自建
   client（`provider.New` / `NewImage` / `NewMusic` / `NewSpeech` /
-  `NewTranscriber`），不支援的 provider 回 typed `ErrUnsupportedCapability`。
+  `NewTranscriber` / `NewDecider`），不支援的 provider 回 typed `ErrUnsupportedCapability`。
   package 名為 `provider`，import 端以 `providercli` alias 與 SDK `provider` 區分。
   指令與 flag 用法見 [`docs/cli.md`](docs/cli.md)。
 - 外部依賴：`auth` 是 go.mod require 的外部 module，只被 `provider/credential`
@@ -70,7 +70,7 @@ agentsdk/
 │   ├── agent/                        # agent 相關子指令
 │   │   └── wizard/                   # `wizard`/`w` 設定產生器（逐階段 wizard prompt，產出 agent.Config）
 │   ├── provider.go                   # `provider` 手動測試指令：flags + dispatch（不走 Agent/Engine/harness）
-│   └── provider/                     # per-type handlers：chat.go / image.go / music.go / speech.go / transcribe.go + matrix.go / catalog.go
+│   └── provider/                     # per-type handlers：chat.go / image.go / music.go / speech.go / transcribe.go / decision.go + matrix.go / catalog.go
 ├── agent/                            # 組裝層：Config → 7 stage pipeline → Engine；agent.go 集中公開契約
 │   ├── cli/                          # process host：OpenForCLI/Main/Run、signal、slog、os.Exit
 │   ├── spec/                         # 宣告層：Config/Choice/tier 展開/驗證（只 import core，可獨立被讀取）
@@ -102,28 +102,31 @@ agentsdk/
 │   ├── capability.go                 # model/image/video/music/audio capability discovery + typed unsupported error
 │   ├── model.go                      # provider-owned ModelSpec / ModelLister + directional Modality vocabulary
 │   ├── model_catalog.go              # Entry.ListModels：live-first catalog + static fallback / capability 補齊
-│   ├── image.go / video.go / music.go / speech.go / transcribe.go / error.go # media contracts、request/result、auth wrappers、structured API error
+│   ├── image.go / video.go / music.go / speech.go / transcribe.go / decision.go / error.go # media 與 decision contracts、request/result、auth wrappers、structured API error
 │   ├── live.go / translate.go        # realtime session（LiveConnector/LiveSession/LiveEvent）與 translation（Translator + optional TranslateStreamer）contracts
 │   ├── registry.go                   # Entry 是 name / metadata / static catalog / factories 的唯一真相 + DEFAULT_NAME
 │   ├── registry_options.go           # Options（unresolved）→ ResolvedConfig（construction input）；集中 env / credential class resolution
 │   ├── adapter.go                    # Adapter = core.Provider + core.StreamProvider；discovery data 不進 runtime client
-│   ├── decorator.go                  # Decorator = func(ctx) (core.Auth, error)：model/image/video/music 每次 request 共用解析規則
+│   ├── decorator.go                  # Decorator = func(ctx) (core.Auth, error)：model/image/video/music/decision 每次 request 共用解析規則
 │   ├── credential/                   # 全 repo 唯一 import bizshuk/auth 之處：(name, kind) → auth route id 對照、Decorator 實作、Login 委派
 │   ├── all/                          # meta-package：blank-import 全部 adapter 的便利入口
 │   ├── protocol/
 │   │   ├── sse/                      # stdlib-only 完整 SSE frame decoder / writer；不含 provider terminal semantics
 │   │   ├── openaichat/               # Google/Ollama 共用 request/response codec + Frame → ModelChunk
-│   │   └── openaiimage/              # Google/Grok 共用 /images/generations JSON codec + bounded response/error
+│   │   ├── openaiimage/              # Google/Grok 共用 /images/generations JSON codec + bounded response/error
+│   │   └── systemone/                # TypeSafe Jev / Laya 共用 /v1/systemone JSON codec + bounded FastAPI error
 │   ├── utils/                        # provider 共用 utilities：live model catalog helper（Fetch/DecodeIDList/Merge）
 │   ├── anthropic/                    # anthropic-sdk-go adapter
 │   ├── antigravity/                  # adapter：Google Cloud Code v1internal（Gemini + Claude），OAuth-only
 │   ├── codex/                        # adapter：OpenAI Codex OAuth
 │   ├── elevenlabs/                   # adapter：ElevenLabs STT/TTS（audio-only，New 為 nil、無 chat surface）
 │   ├── funasr/                       # adapter：自架 FunASR OpenAI-compatible HTTP server（transcribe-only，keyless、預設 localhost）
-│   ├── google/                       # stdlib HTTP adapter + Gemini Live API websocket（live/translate）
+│   ├── google/                       # stdlib HTTP adapter + Gemini Live API websocket（live/translate）+ Decisions API（decision）
 │   ├── grok/                         # adapter：xAI Grok
+│   ├── laya/                         # adapter：本地 Laya System One server（decision-only，keyless、預設 localhost:8503）
 │   ├── minimax/                      # adapter：MiniMax model HTTP/SSE + video/music/speech generation transport
-│   └── ollama/                       # adapter：本地 Ollama endpoint
+│   ├── ollama/                       # adapter：本地 Ollama endpoint
+│   └── typesafe/                     # adapter：TypeSafe Jev System One API（decision-only，Bearer auth）
 ├── benchmark/                        # provider-model capability benchmark；root package 擁有 run→iterate→store flow
 │   ├── testdata/                     # 共用輸入資產：shape.png（vision）、tone.wav（transcribe）
 │   ├── cmd/                          # flag runner：-provider/-model（all = sweep）/-capabilities/-list，結果寫進同一 pkg/<pair-slug>
@@ -287,8 +290,8 @@ observability 都在此。
   credential 只走 `os.Getenv`，不掛 gosdk/viper。runner 指令見
   [`docs/cli.md`](docs/cli.md)。
 - `provider.Metadata` 分別宣告 `OAuthEnv` / `APIKeyEnv`，image / video / music /
-  speech / live endpoint 可另以 `ImageBaseURLEnv` / `VideoBaseURLEnv` /
-  `MusicBaseURLEnv` / `SpeechBaseURLEnv` / `LiveBaseURLEnv` 宣告 override；
+  speech / live / decision endpoint 可另以 `ImageBaseURLEnv` / `VideoBaseURLEnv` /
+  `MusicBaseURLEnv` / `SpeechBaseURLEnv` / `LiveBaseURLEnv` / `DecisionBaseURLEnv` 宣告 override；
   `Options.CredentialKind` 的 `auto` / `api_key` / `oauth` 使用
   `core.CREDENTIAL_KIND_*`，`Resolve` 產生 canonical `ResolvedConfig`。
   Credential entry 規則：每個 provider entry `必須`宣告 `APIKeyEnv`；`OAuthEnv`
@@ -383,12 +386,12 @@ JSONL 對外 envelope 由 `agent/wire` 擁有，經
 | agent lifecycle           | `agentsdk/agent`：`Run`、`Host`、`Interactive`、`Pause`/`Resume`、`WithRoundTimeout`；`agentsdk/agent/cli`：`Main`/`Run`、`OpenForCLI`/`MustOpenForCLI`                                                                                                                                                                                                                                                                                                           |
 | middleware preset         | `agentsdk/middleware/preset`：`Default()`（retry→timeout→budget→loopguard）、`Secure(sandbox, approval)`（再加 sandbox→approval→spotlight→sanitizer）                                                                                                                                                                                                                                                                                                             |
 | credential                | `agentsdk/provider/credential`：`RouteID`/`Kinds`/`Names`、`NewSource`/`NewAutoSource`/`Source.Decorator()`、`Login`；唯一 import `bizshuk/auth` 之處                                                                                                                                                                                                                                                                                                             |
-| provider registry         | `agentsdk/provider`（package `provider`，非 `registry`）：`Entry` 單獨擁有 name / metadata / static catalog / model+image+video+music+audio factories；`Names`/`Entries`/`Lookup`/`Catalog`/`Capabilities`/`New`/`NewImage`/`NewVideo`/`NewMusic`/`NewTranscriber`/`NewSpeech`/`NewLive`/`NewTranslate`/`Options.Resolve`/`ResolvedConfig`/`DEFAULT_NAME`；`env` 查詢以 `LookupEnv` 注入                                                                          |
-| provider pricing          | `agentsdk/provider/pricing`：checked-in OpenRouter snapshot、provider/model mapping、cost calculation、diff 與 refresh；local provider（ollama/funasr）free policy 與 `unpriced` fallback 的唯一 owner                                                                                                                                                                                                                                                            |
-| capability benchmark      | `agentsdk/benchmark`：`Target`、`Case`、六組 case sets、`RunnableCapabilities` / `CasesForModel` / `CatalogCases`、`Main` / `Run` / `RunPair`、`Record`；`benchmark/gen` 產生 `benchmark/pkg/<provider-model>` 全部子套件，`benchmark/cmd` 是 flag runner，結果為 `pkg/<pair-slug>/tmp/<session-id>/case-NN-<name>/`（meta.json + outputs）+ session `summary.json`                                                                                               |
-| root CLI subcommands      | `agentsdk/cmd`：`cmd.ProviderCmd`（`provider` 手動測試 CLI，不走 Engine；per-type handler 在 `cmd/provider` package：`Chat`/`Image`/`Music`/`Speech`/`Transcribe`/`WriteMatrix`/`Catalog`/`JoinCapabilities` + `Request`）、`cmd/agent/wizard.WizardCmd`（`wizard`/`w` 設定產生器）；flag 用法見 [`docs/cli.md`](docs/cli.md)                                                                                                                                     |
+| provider registry         | `agentsdk/provider`（package `provider`，非 `registry`）：`Entry` 單獨擁有 name / metadata / static catalog / model+image+video+music+audio+decision factories；`Names`/`Entries`/`Lookup`/`Catalog`/`Capabilities`/`New`/`NewImage`/`NewVideo`/`NewMusic`/`NewTranscriber`/`NewSpeech`/`NewLive`/`NewTranslate`/`NewVoice`/`NewDecider`/`Options.Resolve`/`ResolvedConfig`/`DEFAULT_NAME`；`env` 查詢以 `LookupEnv` 注入                                                                          |
+| provider pricing          | `agentsdk/provider/pricing`：checked-in OpenRouter snapshot、provider/model mapping、cost calculation、diff 與 refresh；local provider（ollama/funasr/laya）free policy 與 `unpriced` fallback 的唯一 owner                                                                                                                                                                                                                                                            |
+| capability benchmark      | `agentsdk/benchmark`：`Target`、`Case`、七組 case sets、`RunnableCapabilities` / `CasesForModel` / `CatalogCases`、`Main` / `Run` / `RunPair`、`Record`；`benchmark/gen` 產生 `benchmark/pkg/<provider-model>` 全部子套件，`benchmark/cmd` 是 flag runner，結果為 `pkg/<pair-slug>/tmp/<session-id>/case-NN-<name>/`（meta.json + outputs）+ session `summary.json`                                                                                               |
+| root CLI subcommands      | `agentsdk/cmd`：`cmd.ProviderCmd`（`provider` 手動測試 CLI，不走 Engine；per-type handler 在 `cmd/provider` package：`Chat`/`Image`/`Music`/`Speech`/`Transcribe`/`Decision`/`WriteMatrix`/`Catalog`/`JoinCapabilities` + `Request`）、`cmd/agent/wizard.WizardCmd`（`wizard`/`w` 設定產生器）；flag 用法見 [`docs/cli.md`](docs/cli.md)                                                                                                                                     |
 | authentication            | 外部 module `github.com/bizshuk/auth`：只由 `provider/credential` 消費；API 契約見該 repo                                                                                                                                                                                                                                                                                                                                                                         |
-| provider adapters         | `agentsdk/provider/{anthropic,google,minimax,grok,ollama,codex,antigravity,elevenlabs,funasr}`：前七者實作 `provider.Adapter`（`core.Provider` + `core.StreamProvider`），elevenlabs 是 audio-only、funasr 是 transcribe-only（兩者 `New` 為 nil）。identity / credential metadata / factories / static catalog 只存在於各自 `register.go` 的 `Entry` literal；每家實作哪些 optional capability、endpoint 與 wire 形狀見 [`docs/providers.md`](docs/providers.md) |
+| provider adapters         | `agentsdk/provider/{anthropic,google,minimax,grok,ollama,codex,antigravity,elevenlabs,funasr,typesafe,laya}`：前七者實作 `provider.Adapter`（`core.Provider` + `core.StreamProvider`），elevenlabs 是 audio-only、funasr 是 transcribe-only、typesafe 與 laya 是 decision-only（四者 `New` 為 nil）。identity / credential metadata / factories / static catalog 只存在於各自 `register.go` 的 `Entry` literal；每家實作哪些 optional capability、endpoint 與 wire 形狀見 [`docs/providers.md`](docs/providers.md) |
 
 ## 開發與驗證 (Development and Verification)
 

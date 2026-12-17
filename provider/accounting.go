@@ -477,3 +477,62 @@ func withTranslateAccounting(
 	}
 	return base
 }
+
+type decisionAccounting struct {
+	decider      Decider
+	providerName string
+	modelName    string
+	snapshot     pricing.Snapshot
+}
+
+type decisionAccountingModelLister struct {
+	*decisionAccounting
+	lister ModelLister
+}
+
+func (a *decisionAccountingModelLister) ListModels(ctx context.Context) ([]ModelSpec, error) {
+	return a.lister.ListModels(ctx)
+}
+
+func withDecisionAccounting(
+	providerName string,
+	modelName string,
+	decider Decider,
+	snapshot pricing.Snapshot,
+) Decider {
+	if decider == nil {
+		return nil
+	}
+	base := &decisionAccounting{
+		decider:      decider,
+		providerName: providerName,
+		modelName:    modelName,
+		snapshot:     snapshot,
+	}
+	if lister, ok := decider.(ModelLister); ok {
+		return &decisionAccountingModelLister{decisionAccounting: base, lister: lister}
+	}
+	return base
+}
+
+func (a *decisionAccounting) Decide(
+	ctx context.Context,
+	req DecisionRequest,
+) (DecisionResult, error) {
+	model := requestModel(a.modelName, req.Model)
+	result, err := a.decider.Decide(ctx, req)
+	if err != nil {
+		recordUsage(ctx, a.providerName, model, core.TokenUsage{}, core.Cost{}, err)
+		return result, err
+	}
+	if result.Model != "" {
+		model = result.Model
+	}
+	usage := core.TokenUsage{
+		InputTokens: int(result.Usage.InputTokens),
+		TotalTokens: int(result.Usage.InputTokens),
+	}
+	result.Cost = accountingCost(result.Cost, a.providerName, model, usage, a.snapshot)
+	recordUsage(ctx, a.providerName, model, usage, result.Cost, nil)
+	return result, nil
+}

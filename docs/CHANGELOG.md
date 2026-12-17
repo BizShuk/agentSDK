@@ -7,6 +7,15 @@
 日期優先沿用來源文字；來源未標日期時，採該項目首次出現於 Git history 的日期。
 本檔記錄歷史事實，識別符可能已在後續重構中改名或移除。
 
+## 2026-12-17
+
+### Decision model capability（Gemini Decision 2 / TypeSafe Jev / Laya）
+
+- 新增 `provider.Decider` optional capability（`CAPABILITY_DECISION` / `provider.NewDecider`），支援 `choice`、`score`、`noul` 三種型別化分類問題，並於 SDK 層統一計算 canonical `Confidence`（`NormalizeAnswer`）與 input token usage / cost accounting。
+- 新增共享 `provider/protocol/systemone` codec（供 `typesafe` 與 `laya` 共用，含 bounded response 與無 prompt echo 的 FastAPI 400/422 error decode）。
+- 實作三個 adapter：`google`（`/v1beta/decisions`、`x-goog-api-key`、text + multimodal blocks）、`typesafe`（`jev-latest`、Bearer auth）、`laya`（本地 `:8503`、keyless、`free` pricing、server auto-routing）。
+- 接線 `agentsdk provider --type decision` CLI、更新 `--list` capability matrix，並新增 `benchmark` decision case set 重新產生 `benchmark/pkg/*`。
+
 ## 2026-12-09
 
 ### 通用 model options

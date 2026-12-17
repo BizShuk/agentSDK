@@ -20,6 +20,7 @@ const (
 	CAPABILITY_LIVE       Capability = "live"
 	CAPABILITY_TRANSLATE  Capability = "translate"
 	CAPABILITY_VOICE      Capability = "voice"
+	CAPABILITY_DECISION   Capability = "decision"
 )
 
 // ErrUnsupportedCapability identifies a provider that is registered but does
@@ -64,6 +65,8 @@ func (e Entry) Supports(capability Capability) bool {
 		return e.NewTranslate != nil
 	case CAPABILITY_VOICE:
 		return e.NewVoice != nil
+	case CAPABILITY_DECISION:
+		return e.NewDecider != nil
 	default:
 		return false
 	}
@@ -82,6 +85,7 @@ func (e Entry) Capabilities() []Capability {
 		CAPABILITY_LIVE,
 		CAPABILITY_TRANSLATE,
 		CAPABILITY_VOICE,
+		CAPABILITY_DECISION,
 	}
 	out := make([]Capability, 0, len(ordered))
 	for _, capability := range ordered {

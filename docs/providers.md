@@ -39,6 +39,7 @@ go run . provider --list      # provider × chat/catalog/image/video/music/trans
 | Live session     | `provider.LiveConnector`     | `ConnectLive(ctx, LiveRequest) (LiveSession, error)`                             | `provider.NewLive`               |
 | Translate        | `provider.Translator`        | `Translate(ctx, TranslateRequest) (TranslateResult, error)`                      | `provider.NewTranslate`          |
 | Translate stream | `provider.TranslateStreamer` | `StreamTranslation(ctx, TranslateRequest) (<-chan TranslateChunk, error)`        | `NewTranslate` 值 type assertion |
+| Decision         | `provider.Decider`           | `Decide(ctx, DecisionRequest) (DecisionResult, error)`                           | `provider.NewDecider`            |
 
 streaming、voice list、translate stream 這類「同一 client 的附加能力」以 type
 assertion 發現，credential decorator 包裝後仍保留。
@@ -95,7 +96,7 @@ result, err := generator.GenerateMusic(ctx, provider.MusicRequest{
 
 ## Usage and Cost Accounting
 
-Chat、image、video、music、speech、transcribe、live 與 translate result 會攜帶
+Chat、image、video、music、speech、transcribe、live、translate 與 decision result 會攜帶
 canonical `Usage` / `Cost` metadata。Chat token usage 分成 input、output、cache read 與
 web search；其他 capability 使用各自可觀察的計費維度。Streaming 只在 terminal chunk
 回報一次 usage/cost，避免 consumer 重複加總。
@@ -104,7 +105,7 @@ web search；其他 capability 使用各自可觀察的計費維度。Streaming 
 
 - `exact`：provider 回傳 authoritative billed cost。
 - `estimated`：以 checked-in pricing snapshot 和實際 usage 計算。
-- `free`：不計費；本地 Ollama 一律使用此狀態。
+- `free`：不計費；本地 Ollama、FunASR 與 Laya 一律使用此狀態。
 - `unpriced`：缺少 model identity、公開價格或必要計費維度，不能可靠換算。不得把它
   當成免費。
 
@@ -231,6 +232,16 @@ API key 走 `?key=` query、OAuth Bearer 走 `Authorization` header，read limit
   `gemini-3.5-live-translate-preview`。
 - 兩個 live model 以 `live` / `translate` capability 進 catalog，不宣告 `chat`；
   benchmark 因不具對應 case set，不會為它們產生套件。
+
+## Decision Models（`google` / `typesafe` / `laya`）
+
+`provider.Decider` 透過一次 forward pass 對共享輸入評估多題型別化問題（`choice` / `score` / `noul`），不生成自由文字；`Confidence` 一律由 SDK 依回報答案的機率計算（`noul` 取 `max(p, 1-p)`、`choice` 取 `probabilities[choice]`、`score` 取 `max(probabilities)`），以維持跨 provider 可比較的 confidence gate。
+
+| Adapter | Endpoint | 預設 Model | 認證與 Wire 例外處置 | Base override |
+| --- | --- | --- | --- | --- |
+| `google` | `POST /decisions`（native v1beta，非 `/openai`） | `gemini-decision-2`（bare ID，不加 `models/`） | `x-goog-api-key` header；`input` 支援 text 與 multimodal blocks（base64 `data` 或 `uri`）；`noul` criteria 用 `true_description` / `false_description`；`usage.total_input_tokens`；HTTP 200 若帶 `prompt_feedback.block_reason` 且無 answers 視為 error | `GOOGLE_DECISION_BASE_URL`（預設 `https://generativelanguage.googleapis.com/v1beta`） |
+| `typesafe` | `POST /v1/systemone`（共用 `protocol/systemone`） | `jev-latest` | `Authorization: Bearer`（`TYPESAFE_API_KEY`，必填）；`noul` criteria 用 `true` / `false`；不收 `Media`（明確報錯）；decision-only（`Entry.New` 為 nil） | `TYPESAFE_BASE_URL`（預設 `https://api.typesafe.ai`） |
+| `laya` | `POST /v1/systemone`（共用 `protocol/systemone`） | 空（server auto-routing；可選 `english` / `multilingual` / `fin`） | 預設 keyless（`LAYA_API_KEY` 僅供 gateway）；省略 model 時不送 `model` 欄位；忽略 `answer_confidence` / `routing`；不收 `Media`；計費一律 `free`；decision-only（`Entry.New` 為 nil） | `LAYA_BASE_URL`（預設 `http://localhost:8503`） |
 
 ## Codex — OpenAI Realtime API（live）
 

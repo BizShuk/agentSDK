@@ -351,17 +351,19 @@ func TestWriteMatrixShowsTypeAndAuthSupport(t *testing.T) {
 		}
 	}
 
-	// chat, catalog, image, video, music, transcribe, speech, live, translate, voice — in header order.
-	want := map[string][10]string{
-		"google":     {"yes", "yes", "yes", "no", "no", "no", "no", "yes", "yes", "no"},
-		"codex":      {"yes", "yes", "no", "no", "no", "no", "no", "yes", "no", "no"},
-		"minimax":    {"yes", "yes", "yes", "yes", "yes", "yes", "yes", "no", "yes", "yes"},
-		"elevenlabs": {"no", "yes", "no", "no", "no", "yes", "yes", "no", "no", "no"},
+	// chat, catalog, image, video, music, transcribe, speech, live, translate, voice, decision — in header order.
+	want := map[string][11]string{
+		"google":     {"yes", "yes", "yes", "no", "no", "no", "no", "yes", "yes", "no", "yes"},
+		"codex":      {"yes", "yes", "no", "no", "no", "no", "no", "yes", "no", "no", "no"},
+		"minimax":    {"yes", "yes", "yes", "yes", "yes", "yes", "yes", "no", "yes", "yes", "no"},
+		"elevenlabs": {"no", "yes", "no", "no", "no", "yes", "yes", "no", "no", "no", "no"},
+		"typesafe":   {"no", "yes", "no", "no", "no", "no", "no", "no", "no", "no", "yes"},
+		"laya":       {"no", "yes", "no", "no", "no", "no", "no", "no", "no", "no", "yes"},
 	}
 	seen := map[string]bool{}
 	for _, line := range strings.Split(text, "\n") {
 		fields := strings.Fields(line)
-		if len(fields) < 11 {
+		if len(fields) < 12 {
 			continue
 		}
 		expected, ok := want[fields[0]]
@@ -369,7 +371,7 @@ func TestWriteMatrixShowsTypeAndAuthSupport(t *testing.T) {
 			continue
 		}
 		seen[fields[0]] = true
-		if got := [10]string(fields[1:11]); got != expected {
+		if got := [11]string(fields[1:12]); got != expected {
 			t.Errorf("%s capability row = %v, want %v", fields[0], got, expected)
 		}
 	}
@@ -399,4 +401,113 @@ func TestCatalogPrintsModelCapabilitiesAndModalities(t *testing.T) {
 	assert.Contains(t, out.String(), "capabilities=chat,image")
 	assert.Contains(t, out.String(), "input=text,image")
 	assert.Contains(t, out.String(), "output=text,image")
+}
+
+func TestDecisionTextAndFreeCost(t *testing.T) {
+	questionsPath := filepath.Join(t.TempDir(), "q.json")
+	require.NoError(t, os.WriteFile(questionsPath, []byte(`{
+		"department": {
+			"type": "choice",
+			"choices": {"billing": "refunds", "other": "other"}
+		},
+		"is_damaged": {
+			"type": "noul",
+			"instructions": "Is the item damaged?"
+		}
+	}`), 0o600))
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{
+			"answers": {
+				"department": {
+					"type": "choice",
+					"choice": "billing",
+					"probabilities": {"billing": 0.99, "other": 0.01},
+					"answer_confidence": 0.99
+				},
+				"is_damaged": {
+					"type": "noul",
+					"noul": 0.97,
+					"answer_confidence": 0.97
+				}
+			},
+			"usage": {"input_tokens": 42, "output_tokens": 0},
+			"routing": {"model": "english"}
+		}`)
+	}))
+	t.Cleanup(server.Close)
+
+	var out bytes.Buffer
+	err := Decision(context.Background(), Request{
+		Provider:      "laya",
+		State:         "I want a refund or I cancel",
+		QuestionsFile: questionsPath,
+		Options: provider.Options{
+			BaseURL:   server.URL,
+			LookupEnv: func(string) string { return "" },
+		},
+	}, &out)
+	require.NoError(t, err)
+	text := out.String()
+	assert.Contains(t, text, "department: billing (confidence 0.99)")
+	assert.Contains(t, text, "is_damaged: true (confidence 0.97)")
+	assert.Contains(t, text, "cost: free")
+}
+
+func TestDecisionJSONAndMediaFile(t *testing.T) {
+	dir := t.TempDir()
+	questionsPath := filepath.Join(dir, "q.json")
+	mediaPath := filepath.Join(dir, "mug.png")
+	require.NoError(t, os.WriteFile(questionsPath, []byte(`{
+		"is_damaged": {"type": "noul", "instructions": "Damaged?"}
+	}`), 0o600))
+	require.NoError(t, os.WriteFile(mediaPath, []byte("\x89PNG\r\n\x1a\nfake"), 0o600))
+
+	var gotBody map[string]any
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		require.NoError(t, json.NewDecoder(r.Body).Decode(&gotBody))
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{
+			"answers": {"is_damaged": {"type": "noul", "noul": 0.95}},
+			"usage": {"total_input_tokens": 200}
+		}`)
+	}))
+	t.Cleanup(server.Close)
+
+	var out bytes.Buffer
+	err := Decision(context.Background(), Request{
+		Provider:      "google",
+		State:         "check mug",
+		QuestionsFile: questionsPath,
+		MediaFiles:    []string{mediaPath},
+		JSON:          true,
+		Options: provider.Options{
+			APIKey:  "test-key",
+			BaseURL: server.URL + "/v1beta",
+		},
+	}, &out)
+	require.NoError(t, err)
+
+	var decoded provider.DecisionResult
+	require.NoError(t, json.Unmarshal(out.Bytes(), &decoded))
+	assert.InDelta(t, 0.95, decoded.Answers["is_damaged"].Confidence, 1e-9)
+	blocks, ok := gotBody["input"].([]any)
+	require.True(t, ok)
+	require.Len(t, blocks, 2)
+}
+
+func TestDecisionRejectsUnsupportedProvider(t *testing.T) {
+	questionsPath := filepath.Join(t.TempDir(), "q.json")
+	require.NoError(t, os.WriteFile(questionsPath, []byte(`{
+		"q": {"type": "noul", "instructions": "ok?"}
+	}`), 0o600))
+
+	err := Decision(context.Background(), Request{
+		Provider:      "ollama",
+		State:         "hello",
+		QuestionsFile: questionsPath,
+		Options:       provider.Options{LookupEnv: func(string) string { return "" }},
+	}, io.Discard)
+	require.ErrorIs(t, err, provider.ErrUnsupportedCapability)
 }

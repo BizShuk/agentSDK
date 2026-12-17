@@ -42,6 +42,12 @@ type Request struct {
 	AudioFile string
 	Language  string
 	Diarize   bool
+
+	// Decision.
+	State         string
+	StateFile     string
+	QuestionsFile string
+	MediaFiles    []string
 }
 
 // WriteJSON encodes value as formatted JSON to out.

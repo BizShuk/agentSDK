@@ -14,6 +14,7 @@ var benchmarkCapabilities = []provider.Capability{
 	provider.CAPABILITY_TRANSCRIBE,
 	provider.CAPABILITY_VIDEO,
 	provider.CAPABILITY_MUSIC,
+	provider.CAPABILITY_DECISION,
 }
 
 type applicabilityKey struct {
@@ -59,6 +60,8 @@ func CasesForCapability(capability provider.Capability) []Case {
 		return VideoCases()
 	case provider.CAPABILITY_MUSIC:
 		return MusicCases()
+	case provider.CAPABILITY_DECISION:
+		return DecisionCases()
 	default:
 		return nil
 	}

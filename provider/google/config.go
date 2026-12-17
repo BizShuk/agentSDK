@@ -27,3 +27,14 @@ const DefaultLiveModel = "gemini-3.1-flash-live-preview"
 // DefaultTranslateModel is the realtime streaming translation model served
 // over the same Live API socket.
 const DefaultTranslateModel = "gemini-3.5-live-translate-preview"
+
+// DecisionBaseURLEnvVar overrides the native v1beta endpoint used by the
+// Decisions API surface.
+const DecisionBaseURLEnvVar = "GOOGLE_DECISION_BASE_URL"
+
+// DefaultDecisionBaseURL is the Google Generative AI native v1beta root.
+const DefaultDecisionBaseURL = "https://generativelanguage.googleapis.com/v1beta"
+
+// DefaultDecisionModel is the default Gemini Decision model id (bare id, no
+// "models/" prefix).
+const DefaultDecisionModel = "gemini-decision-2"

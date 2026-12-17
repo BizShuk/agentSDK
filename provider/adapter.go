@@ -35,5 +35,6 @@ type Metadata struct {
 	MusicBaseURLEnv    string
 	SpeechBaseURLEnv   string
 	LiveBaseURLEnv     string
+	DecisionBaseURLEnv string
 	CredentialRequired bool
 }

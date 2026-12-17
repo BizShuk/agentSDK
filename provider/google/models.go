@@ -278,6 +278,35 @@ func DefaultCatalog() []provider.ModelSpec {
 			InputModalities:  []provider.Modality{provider.MODALITY_TEXT},
 			OutputModalities: []provider.Modality{provider.MODALITY_TEXT},
 		},
+		provider.ModelSpec{
+			ID:     "gemini-decision-2",
+			Family: "gemini-decision",
+			Capabilities: []provider.Capability{
+				provider.CAPABILITY_DECISION,
+			},
+			InputModalities: []provider.Modality{
+				provider.MODALITY_TEXT,
+				provider.MODALITY_IMAGE,
+				provider.MODALITY_AUDIO,
+				provider.MODALITY_VIDEO,
+			},
+			OutputModalities: []provider.Modality{provider.MODALITY_TEXT},
+			ContextWindow:    262144,
+		},
+		provider.ModelSpec{
+			ID:     "gemini-decision-1",
+			Family: "gemini-decision",
+			Capabilities: []provider.Capability{
+				provider.CAPABILITY_DECISION,
+			},
+			InputModalities: []provider.Modality{
+				provider.MODALITY_TEXT,
+				provider.MODALITY_IMAGE,
+				provider.MODALITY_AUDIO,
+				provider.MODALITY_VIDEO,
+			},
+			OutputModalities: []provider.Modality{provider.MODALITY_TEXT},
+		},
 	)
 }
 

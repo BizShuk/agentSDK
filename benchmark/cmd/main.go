@@ -33,7 +33,7 @@ func main() {
 	model := flag.String("model", "",
 		"model id from the provider catalog (off-catalog ids warn), or \"all\" to sweep the catalog; empty uses adapter defaults")
 	capabilities := flag.String("capabilities", "",
-		"comma-separated benchmark capabilities (chat,image,speech,transcribe,video,music); empty derives them from provider and model metadata; explicitly unsupported capabilities run and are recorded as FAIL")
+		"comma-separated benchmark capabilities (chat,image,speech,transcribe,video,music,decision); empty derives them from provider and model metadata; explicitly unsupported capabilities run and are recorded as FAIL")
 	list := flag.Bool("list", false,
 		"list registered providers and catalog models with runnable benchmark capabilities, then exit")
 	flag.Parse()

@@ -16,11 +16,13 @@ go run . provider "ping" --provider minimax --json | jq
 go run . provider "ping" --provider google --effort low --max-tokens 8192 --temperature 0.2 --top-p 0.9 --stop END
 go run . provider "ping" --provider minimax --thinking=false   # chat options 沒給就用 provider default
 go run . provider "a paper fox" --provider google --type image
-go run . provider --provider elevenlabs --type transcribe --audio-file ./clip.mp3
+go run . provider --provider elevenlabs --type transcribe --audio-file ./clip.mp3 --diarize
+go run . provider --provider laya --type decision --state "I want a refund or I cancel" --questions-file ./q.json
 ```
 
 - `--type` 選 API surface（預設 `chat`）：`chat` / `image` / `music` / `speech` /
-  `transcribe`。不支援的 provider 回 typed `provider.ErrUnsupportedCapability`。
+  `transcribe` / `decision`。不支援的 provider 回 typed `provider.ErrUnsupportedCapability`。
+- `--type decision` 搭配 `--state` 或 `--state-file`（互斥）、`--questions-file`（JSON map of canonical `provider.Question`）與可重複的 `--media-file`（僅 `google` 支援）。預設每題一行 `key: <answer> (confidence 0.97)`，`--json` 輸出完整 `DecisionResult`。
 - `--list-models` 走 `provider.Entry.ListModels`：優先打 live `provider.ModelLister`，
   失敗才 fallback `Entry.Catalog`（stderr 印出原因）；audio-only entry 改由 speech /
   transcribe client 取得 lister。`wizard` 的 model 階段在互動 terminal 用同一規則，

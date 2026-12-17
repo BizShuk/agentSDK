@@ -59,6 +59,7 @@ type Entry struct {
 	NewLive        LiveFactory
 	NewTranslate   TranslateFactory
 	NewVoice       VoiceFactory
+	NewDecider     DeciderFactory
 	Catalog        func() []ModelSpec
 }
 
@@ -102,7 +103,8 @@ func (e Entry) hasFactory() bool {
 		e.NewSpeech != nil ||
 		e.NewLive != nil ||
 		e.NewTranslate != nil ||
-		e.NewVoice != nil
+		e.NewVoice != nil ||
+		e.NewDecider != nil
 }
 
 // Names lists the registered provider names, sorted.
@@ -376,6 +378,32 @@ func NewVoice(name string, o Options) (VoiceManager, error) {
 	return WithVoiceDecorator(e.Name, manager, decorator), nil
 }
 
+// NewDecider builds the named provider's typed decision capability using the
+// same credential resolution, request-time decorator precedence, and usage
+// accounting as New.
+func NewDecider(name string, o Options) (Decider, error) {
+	e, err := lookup(name)
+	if err != nil {
+		return nil, err
+	}
+	if e.NewDecider == nil {
+		return nil, &UnsupportedCapabilityError{
+			Provider:   e.Name,
+			Capability: CAPABILITY_DECISION,
+		}
+	}
+	resolved, decorator, err := resolveDecisionOptions(e, o)
+	if err != nil {
+		return nil, err
+	}
+	decider, err := e.NewDecider(resolved)
+	if err != nil {
+		return nil, fmt.Errorf("provider %s: decision: %w", e.Name, err)
+	}
+	decorated := WithDeciderDecorator(e.Name, decider, decorator)
+	return withDecisionAccounting(e.Name, resolved.Model, decorated, pricing.Default()), nil
+}
+
 func lookup(name string) (Entry, error) {
 	e, ok := Lookup(name)
 	if !ok {
@@ -432,6 +460,14 @@ func resolveLiveOptions(e Entry, o Options) (ResolvedConfig, Decorator, error) {
 	metadata := e.Metadata
 	if metadata.LiveBaseURLEnv != "" {
 		metadata.BaseURLEnv = metadata.LiveBaseURLEnv
+	}
+	return resolveOptionsWithMetadata(e, o, metadata)
+}
+
+func resolveDecisionOptions(e Entry, o Options) (ResolvedConfig, Decorator, error) {
+	metadata := e.Metadata
+	if metadata.DecisionBaseURLEnv != "" {
+		metadata.BaseURLEnv = metadata.DecisionBaseURLEnv
 	}
 	return resolveOptionsWithMetadata(e, o, metadata)
 }

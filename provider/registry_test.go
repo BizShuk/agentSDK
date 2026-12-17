@@ -86,7 +86,9 @@ func TestEveryEntryIsSelfDescribing(t *testing.T) {
 				e.Name, e.Metadata.OAuthEnv, e.Metadata.APIKeyEnv, e.Metadata.Note)
 			assert.True(t,
 				e.New != nil || e.NewImage != nil || e.NewVideo != nil ||
-					e.NewMusic != nil || e.NewTranscriber != nil || e.NewSpeech != nil,
+					e.NewMusic != nil || e.NewTranscriber != nil || e.NewSpeech != nil ||
+					e.NewLive != nil || e.NewTranslate != nil || e.NewVoice != nil ||
+					e.NewDecider != nil,
 				"every entry must expose at least one factory")
 			if e.New != nil {
 				assert.NotNil(t, e.Catalog,

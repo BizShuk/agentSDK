@@ -29,6 +29,9 @@ type Case struct {
 
 	// Lyrics feeds music providers that require them.
 	Lyrics string
+
+	// Questions feeds decision providers with typed classification prompts.
+	Questions map[string]provider.Question
 }
 
 // WithModel returns a copy of cases with every empty Model pinned to model —
@@ -125,6 +128,35 @@ func MusicCases() []Case {
 			Capability: provider.CAPABILITY_MUSIC,
 			Prompt:     "An upbeat cheerful acoustic guitar tune",
 			Lyrics:     "##\nSunny day, on my way\nSing along, all day long\n##",
+		},
+	}
+}
+
+// DecisionCases exercises typed classification with one noul and one choice
+// question on a fixed English text.
+func DecisionCases() []Case {
+	return []Case{
+		{
+			Name:       "text-decision",
+			Capability: provider.CAPABILITY_DECISION,
+			Prompt:     "The blue mug I ordered on Monday arrived cracked on Wednesday. I want a refund.",
+			Questions: map[string]provider.Question{
+				"is_damaged": {
+					Type:         provider.QUESTION_TYPE_NOUL,
+					Instructions: "Did the item arrive damaged?",
+					True:         "Product is broken, cracked, or physically defective",
+					False:        "Product is intact or issue is unrelated to damage",
+				},
+				"department": {
+					Type:         provider.QUESTION_TYPE_CHOICE,
+					Instructions: "Which support queue should handle this message?",
+					Choices: map[string]string{
+						"billing":   "Refunds, charges, invoices, or cancellations",
+						"technical": "Software bugs or account access problems",
+						"other":     "Any other inquiry",
+					},
+				},
+			},
 		},
 	}
 }

@@ -10,6 +10,7 @@ var _ provider.ImageGenerator = (*Provider)(nil)
 var _ provider.LiveConnector = (*LiveProvider)(nil)
 var _ provider.Translator = (*TranslateProvider)(nil)
 var _ provider.TranslateStreamer = (*TranslateProvider)(nil)
+var _ provider.Decider = (*DecisionProvider)(nil)
 
 func init() {
 	provider.Register(provider.Entry{
@@ -19,6 +20,7 @@ func init() {
 			APIKeyEnv:          []string{APIKeyEnvVar},
 			BaseURLEnv:         BaseURLEnvVar,
 			LiveBaseURLEnv:     LiveBaseURLEnvVar,
+			DecisionBaseURLEnv: DecisionBaseURLEnvVar,
 			CredentialRequired: true,
 		},
 		New: func(cfg provider.ResolvedConfig) (provider.Adapter, error) {
@@ -32,6 +34,9 @@ func init() {
 		},
 		NewTranslate: func(cfg provider.ResolvedConfig) (provider.Translator, error) {
 			return NewTranslate(cfg)
+		},
+		NewDecider: func(cfg provider.ResolvedConfig) (provider.Decider, error) {
+			return NewDecider(cfg)
 		},
 		Catalog: DefaultCatalog,
 	})

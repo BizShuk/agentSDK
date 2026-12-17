@@ -19,6 +19,8 @@ import (
 	_ "github.com/bizshuk/agentsdk/provider/funasr"
 	_ "github.com/bizshuk/agentsdk/provider/google"
 	_ "github.com/bizshuk/agentsdk/provider/grok"
+	_ "github.com/bizshuk/agentsdk/provider/laya"
 	_ "github.com/bizshuk/agentsdk/provider/minimax"
 	_ "github.com/bizshuk/agentsdk/provider/ollama"
+	_ "github.com/bizshuk/agentsdk/provider/typesafe"
 )

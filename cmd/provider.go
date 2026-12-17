@@ -57,6 +57,11 @@ var (
 	ProviderSampleRate   int
 	ProviderBitrate      int
 	ProviderAudioFormat  string
+
+	ProviderState         string
+	ProviderStateFile     string
+	ProviderQuestionsFile string
+	ProviderMediaFiles    []string
 )
 
 // ProviderCmd is the package-level "provider" subcommand.
@@ -90,6 +95,7 @@ Examples:
     --model music-cover --audio-url https://example.com/song.mp3
   provider "早安，新加坡" --provider elevenlabs --type speech --speech-format mp3_44100_128
   provider --provider elevenlabs --type transcribe --audio-file ./clip.mp3 --diarize
+  provider --provider laya --type decision --state "I want a refund" --questions-file ./q.json
   provider --list-models --provider google
   provider --list-providers
   provider --list                          # provider × capability × auth-env matrix
@@ -160,8 +166,12 @@ Examples:
 			SpeechFormat: ProviderSpeechFormat,
 			AudioURL:     ProviderAudioURL,
 			AudioFile:    ProviderAudioFile,
-			Language:     ProviderLanguage,
-			Diarize:      ProviderDiarize,
+			Language:      ProviderLanguage,
+			Diarize:       ProviderDiarize,
+			State:         ProviderState,
+			StateFile:     ProviderStateFile,
+			QuestionsFile: ProviderQuestionsFile,
+			MediaFiles:    ProviderMediaFiles,
 		}
 
 		model := ProviderModel
@@ -189,8 +199,10 @@ Examples:
 			return providercli.Speech(ctx, request, out)
 		case "transcribe":
 			return providercli.Transcribe(ctx, request, out)
+		case "decision":
+			return providercli.Decision(ctx, request, out)
 		default:
-			return fmt.Errorf("type %q must be chat, image, music, speech, or transcribe",
+			return fmt.Errorf("type %q must be chat, image, music, speech, transcribe, or decision",
 				ProviderType)
 		}
 	},
@@ -201,7 +213,7 @@ func init() {
 	flags.StringVar(&ProviderName, "provider", provider.DEFAULT_NAME,
 		"Provider family (case-insensitive); use --list to see linked providers.")
 	flags.StringVar(&ProviderType, "type", "chat",
-		"API type: chat | image | music | speech | transcribe.")
+		"API type: chat | image | music | speech | transcribe | decision.")
 	flags.StringVarP(&ProviderModel, "model", "m", "",
 		"Model id (alias -m); empty = adapter flagship default. "+
 			"Use --list-models to see the provider's catalog.")
@@ -269,6 +281,15 @@ func init() {
 		"Music bitrate in bits per second.")
 	flags.StringVar(&ProviderAudioFormat, "audio-format", "mp3",
 		"Generated music format (mp3 | wav | pcm), or the transcribe source format.")
+
+	flags.StringVar(&ProviderState, "state", "",
+		"Text content evaluated by --type decision.")
+	flags.StringVar(&ProviderStateFile, "state-file", "",
+		"File whose contents are evaluated by --type decision.")
+	flags.StringVar(&ProviderQuestionsFile, "questions-file", "",
+		"JSON file mapping question keys to canonical provider.Question objects.")
+	flags.StringArrayVar(&ProviderMediaFiles, "media-file", nil,
+		"Media file input for --type decision (repeat for multiple; google only).")
 }
 
 // modelOptions collects the chat controls. Zero is a meaningful temperature
@@ -318,6 +339,10 @@ func ResetFlags() {
 	ProviderSampleRate = 44100
 	ProviderBitrate = 256000
 	ProviderAudioFormat = "mp3"
+	ProviderState = ""
+	ProviderStateFile = ""
+	ProviderQuestionsFile = ""
+	ProviderMediaFiles = nil
 	ProviderPricingWrite = false
 
 	ProviderCmd.Flags().VisitAll(func(f *pflag.Flag) {

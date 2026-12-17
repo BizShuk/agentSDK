@@ -45,6 +45,7 @@ var timeouts = map[provider.Capability]time.Duration{
 	provider.CAPABILITY_TRANSCRIBE: 2 * time.Minute,
 	provider.CAPABILITY_MUSIC:      5 * time.Minute,
 	provider.CAPABILITY_VIDEO:      15 * time.Minute,
+	provider.CAPABILITY_DECISION:   2 * time.Minute,
 }
 
 // Root returns the benchmark package directory inside the repository,
@@ -224,6 +225,8 @@ func dispatch(ctx context.Context, target Target, c Case, root, caseDir string) 
 		return runVideo(ctx, target, c, caseDir)
 	case provider.CAPABILITY_MUSIC:
 		return runMusic(ctx, target, c, caseDir)
+	case provider.CAPABILITY_DECISION:
+		return runDecision(ctx, target, c, caseDir)
 	default:
 		return nil, nil, fmt.Errorf("unknown case capability %q", c.Capability)
 	}
@@ -467,4 +470,29 @@ func runMusic(ctx context.Context, target Target, c Case, caseDir string) ([]str
 	default:
 		return nil, nil, fmt.Errorf("provider returned empty audio")
 	}
+}
+
+func runDecision(ctx context.Context, target Target, c Case, caseDir string) ([]string, map[string]string, error) {
+	decider, err := provider.NewDecider(target.Provider, provider.Options{})
+	if err != nil {
+		return nil, nil, err
+	}
+	res, err := decider.Decide(ctx, provider.DecisionRequest{
+		Model:     c.Model,
+		State:     c.Prompt,
+		Questions: c.Questions,
+	})
+	if err != nil {
+		return nil, nil, fmt.Errorf("decide: %w", err)
+	}
+	const name = "output.json"
+	if err := writeJSON(filepath.Join(caseDir, name), res); err != nil {
+		return nil, nil, err
+	}
+	extra := map[string]string{
+		"model":        res.Model,
+		"input_tokens": fmt.Sprintf("%d", res.Usage.InputTokens),
+		"cost_status":  string(res.Cost.Status),
+	}
+	return []string{name}, extra, nil
 }

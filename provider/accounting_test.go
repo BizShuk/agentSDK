@@ -168,3 +168,60 @@ func TestSpeechAccountingPreservesStreamingAndRecordsUsage(t *testing.T) {
 	assert.Equal(t, int64(500), got.Usage.AudioDurationMilliseconds)
 	assert.Equal(t, core.COST_STATUS_UNPRICED, got.Cost.Status)
 }
+
+type decisionAccountingStub struct {
+	result DecisionResult
+	err    error
+}
+
+func (s decisionAccountingStub) Decide(context.Context, DecisionRequest) (DecisionResult, error) {
+	return s.result, s.err
+}
+
+func TestDecisionAccountingPricesLayaFreeAndRecordsUsage(t *testing.T) {
+	collector := &usageCollector{}
+	SetUsageRecorder(collector)
+	t.Cleanup(func() { SetUsageRecorder(nil) })
+
+	wrapped := withDecisionAccounting(
+		"laya",
+		"",
+		decisionAccountingStub{result: DecisionResult{
+			Model: "english",
+			Usage: DecisionUsage{InputTokens: 42},
+		}},
+		pricing.Snapshot{},
+	)
+
+	got, err := wrapped.Decide(WithOperation(context.Background(), "decide"), DecisionRequest{
+		State:     "hello",
+		Questions: map[string]Question{"q": {Type: QUESTION_TYPE_NOUL}},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, core.FreeCost(), got.Cost)
+	require.Len(t, collector.got, 1)
+	assert.Equal(t, "laya", collector.got[0].Provider)
+	assert.Equal(t, "english", collector.got[0].Model)
+	assert.Equal(t, "decide", collector.got[0].Operation)
+	assert.Equal(t, 42, collector.got[0].Usage.InputTokens)
+	assert.Equal(t, core.FreeCost(), collector.got[0].Cost)
+}
+
+func TestDecisionAccountingMarksUnknownPriceUnpriced(t *testing.T) {
+	wrapped := withDecisionAccounting(
+		"typesafe",
+		"jev-latest",
+		decisionAccountingStub{result: DecisionResult{
+			Model: "jev-latest",
+			Usage: DecisionUsage{InputTokens: 100},
+		}},
+		pricing.Snapshot{},
+	)
+
+	got, err := wrapped.Decide(context.Background(), DecisionRequest{
+		State:     "hello",
+		Questions: map[string]Question{"q": {Type: QUESTION_TYPE_NOUL}},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, core.COST_STATUS_UNPRICED, got.Cost.Status)
+}

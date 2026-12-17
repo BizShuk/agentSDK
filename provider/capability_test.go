@@ -20,6 +20,8 @@ func TestCanonicalCapabilityVocabulary(t *testing.T) {
 	assert.Equal(t, provider.Capability("speech"), provider.CAPABILITY_SPEECH)
 	assert.Equal(t, provider.Capability("live"), provider.CAPABILITY_LIVE)
 	assert.Equal(t, provider.Capability("translate"), provider.CAPABILITY_TRANSLATE)
+	assert.Equal(t, provider.Capability("voice"), provider.CAPABILITY_VOICE)
+	assert.Equal(t, provider.Capability("decision"), provider.CAPABILITY_DECISION)
 }
 
 func TestAudioCapabilitiesReportTheirFactories(t *testing.T) {
@@ -109,6 +111,9 @@ func TestCapabilitiesFollowCanonicalOrder(t *testing.T) {
 		NewVoice: func(provider.ResolvedConfig) (provider.VoiceManager, error) {
 			return nil, nil
 		},
+		NewDecider: func(provider.ResolvedConfig) (provider.Decider, error) {
+			return nil, nil
+		},
 		Catalog: func() []provider.ModelSpec { return nil },
 	}
 	assert.Equal(t, []provider.Capability{
@@ -122,6 +127,7 @@ func TestCapabilitiesFollowCanonicalOrder(t *testing.T) {
 		provider.CAPABILITY_LIVE,
 		provider.CAPABILITY_TRANSLATE,
 		provider.CAPABILITY_VOICE,
+		provider.CAPABILITY_DECISION,
 	}, entry.Capabilities())
 }
 

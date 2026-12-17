@@ -101,6 +101,7 @@ func TestEstimateAlwaysTreatsLocalProvidersAsFree(t *testing.T) {
 
 	assert.Equal(t, core.FreeCost(), snapshot.Estimate("ollama", "muse-spark-1.2", core.TokenUsage{InputTokens: 1000}))
 	assert.Equal(t, core.FreeCost(), snapshot.Estimate("funasr", "sensevoice", core.TokenUsage{}))
+	assert.Equal(t, core.FreeCost(), snapshot.Estimate("laya", "english", core.TokenUsage{InputTokens: 100}))
 }
 
 func TestDecodeOpenRouterManifestSkipsVariablePriceSentinels(t *testing.T) {
