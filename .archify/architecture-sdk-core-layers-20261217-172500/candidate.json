@@ -1,0 +1,311 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "agentSDK 核心五層架構: core / runtime / middleware / memory / provider",
+    "locale": "zh-TW",
+    "output": ".archify/architecture-sdk-core-layers-20261217-172500/sdk-core-layers.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/BizShuk/agentSDK.git",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "8b9bc0e3a2f48865b3100e418a1c3552a3c05700"
+    },
+    "views": [
+      {
+        "id": "control-loop",
+        "label": "核心控制迴圈",
+        "focus": ["agent_bootstrap", "runtime_engine", "core_pure"],
+        "note": "Bootstrap 組裝 Engine 後, runtime.Engine 以 core.Decide 純函式驅動 State 與 Instruction 迴圈."
+      },
+      {
+        "id": "middleware-pipeline",
+        "label": "Middleware 攔截鏈",
+        "focus": ["runtime_engine", "middleware_chain", "provider_registry"],
+        "note": "runInstruction 被包裹在 retry/timeout/budget/loopguard 與安全閘門鏈中, 再呼叫 Provider."
+      },
+      {
+        "id": "memory-durability",
+        "label": "Memory 持久化與復原",
+        "focus": ["runtime_engine", "memory_context", "memory_filestore", "local_fs"],
+        "note": "每輪結束原子寫入 State snapshot 並附加 WAL 事件; Resume 依 LastInputSeq 重播而不重呼 LLM."
+      },
+      {
+        "id": "provider-stack",
+        "label": "Provider 註冊與認證管線",
+        "focus": ["provider_registry", "provider_credential", "provider_adapters", "external_apis"],
+        "note": "Registry 包覆 per-request Decorator 與 Accounting 定價, 透過共享協定與 11 個 adapter 呼叫上游 API."
+      }
+    ]
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "agent_bootstrap",
+      "type": "frontend",
+      "label": "agent.Bootstrap",
+      "sublabel": "7 階段組裝 Host 與 Engine",
+      "explanation": "組合層讀取 Config 與 Host 持久化配置, 依序建構 provider.New, tools, core.Decide, middleware preset 與 filestore 後啟動 runtime.Engine.",
+      "sources": [
+        { "path": "agent/build.go", "line": 46, "end_line": 134, "label": "Bootstrap 管線" },
+        { "path": "agent/host.go", "line": 33, "end_line": 57, "label": "Host 開啟 filestore" }
+      ]
+    },
+    {
+      "id": "core_pure",
+      "type": "backend",
+      "label": "core 純狀態機與 Port",
+      "sublabel": "State / Event / Decide / Ports",
+      "tag": "stdlib only",
+      "explanation": "零外部依賴的核心契約層: 定義 State, Event, Instruction 與無 I/O 的 Decide 轉移函式, 並宣告 Provider, StateStore, WriteAheadLog, ApprovalPolicy, Hooks 等 port 介面.",
+      "sources": [
+        { "path": "core/doc.go", "line": 1, "end_line": 9, "label": "stdlib-only 邊界" },
+        { "path": "core/decision.go", "line": 23, "end_line": 40, "label": "Decide 純函式契約" },
+        { "path": "core/provider.go", "line": 11, "end_line": 23, "label": "Provider / StreamProvider" }
+      ]
+    },
+    {
+      "id": "runtime_engine",
+      "type": "backend",
+      "label": "runtime.Engine",
+      "sublabel": "Run / Resume / runStep 執行殼",
+      "tag": "loop shell",
+      "explanation": "執行殼管理 runStep 迴圈, Steer/FollowUp 佇列, Pre/PostToolUse hooks 與 StreamEvent 派送; 透過 buildChain 執行 Instruction 並將結果折疊為下一個 Event, 完成後寫入 Store 與 WAL.",
+      "sources": [
+        { "path": "runtime/loop.go", "line": 33, "end_line": 54, "label": "Engine 結構" },
+        { "path": "runtime/loop.go", "line": 76, "end_line": 175, "label": "runInstruction 分派" },
+        { "path": "runtime/loop.go", "line": 349, "end_line": 599, "label": "runStep 主迴圈" }
+      ]
+    },
+    {
+      "id": "middleware_chain",
+      "type": "security",
+      "label": "middleware 攔截鏈",
+      "sublabel": "Default / Secure / Tracing",
+      "tag": "outer -> inner",
+      "explanation": "以 Chain(mws...) 由外而內包覆 runtime.runInstruction: preset.Default 組合 retry, timeout, budget, loopguard; preset.Secure 再加入 sandbox, approval gate, spotlight, sanitizer; 可選掛載 OTel Tracing.",
+      "sources": [
+        { "path": "middleware/middleware.go", "line": 34, "end_line": 62, "label": "Next 與 Chain" },
+        { "path": "middleware/preset/preset.go", "line": 41, "end_line": 88, "label": "Default 與 Secure preset" },
+        { "path": "middleware/observability/tracing.go", "line": 39, "end_line": 67, "label": "OTel Tracing" }
+      ]
+    },
+    {
+      "id": "memory_context",
+      "type": "backend",
+      "label": "memory Window & Checkpoint",
+      "sublabel": "Window.Trim / Compactor / Recoverer",
+      "tag": "context + replay",
+      "explanation": "Window 與 Compactor 依訊息數或 TokenCounter 上限裁切對話脈絡; checkpoint.Recoverer 配對 StateStore 與 WriteAheadLog, 依 LastInputSeq 讀取事件重播而不重呼 LLM.",
+      "sources": [
+        { "path": "memory/window.go", "line": 46, "end_line": 76, "label": "Window 視窗裁切" },
+        { "path": "memory/compaction/compaction.go", "line": 8, "end_line": 10, "label": "Compactor 介面" },
+        { "path": "memory/checkpoint/checkpointer.go", "line": 23, "end_line": 82, "label": "Recoverer 復原流程" }
+      ]
+    },
+    {
+      "id": "memory_filestore",
+      "type": "backend",
+      "label": "memory/filestore",
+      "sublabel": "JSONFileStateStore + JSONLFileLog",
+      "tag": "StateStore + WAL",
+      "explanation": "實作 core.StateStore 與 core.WriteAheadLog: 以 write-temp + rename 原子更新 State snapshot (內含 v1->v2 載入相容轉換), 並以 append-only JSONL 記錄每個 Event.",
+      "sources": [
+        { "path": "memory/filestore/filestore.go", "line": 26, "end_line": 86, "label": "JSONFileStateStore" },
+        { "path": "memory/filestore/filestore.go", "line": 141, "end_line": 251, "label": "JSONLFileLog WAL" }
+      ]
+    },
+    {
+      "id": "local_fs",
+      "type": "database",
+      "label": "本地 State 與 WAL 檔案",
+      "sublabel": "states/*.json + wal/*.jsonl",
+      "tag": "filesystem",
+      "explanation": "位於應用資料目錄下的持久化檔案: states/<runID>.json 儲存最新狀態快照, wal/<runID>.jsonl 依序追加事件紀錄.",
+      "sources": [
+        { "path": "memory/filestore/filestore.go", "line": 1, "end_line": 10, "label": "目錄配置與原子性" }
+      ]
+    },
+    {
+      "id": "provider_registry",
+      "type": "cloud",
+      "label": "provider Registry & Wrappers",
+      "sublabel": "Entry / WithDecorator / Accounting",
+      "tag": "init() registry",
+      "explanation": "維護註冊表 Entry 與 11 種 Capability constructor (chat, image, video, music, transcribe, speech, live, translate, voice, decision, catalog); 建構時依序包覆 WithDecorator 認證與 withAccounting 計費.",
+      "sources": [
+        { "path": "provider/registry.go", "line": 50, "end_line": 182, "label": "Entry 與 New()" },
+        { "path": "provider/capability.go", "line": 12, "end_line": 24, "label": "Capability 詞彙" },
+        { "path": "provider/accounting.go", "line": 20, "end_line": 60, "label": "withAccounting 計費包覆" }
+      ]
+    },
+    {
+      "id": "provider_credential",
+      "type": "security",
+      "label": "provider/credential",
+      "sublabel": "Decorator 逐次請求解析 Auth",
+      "tag": "auth bridge",
+      "explanation": "全 repo 唯一引入 bizshuk/auth 的邊界套件; Source 實作 Decorator, 在每次呼叫前即時解析或刷新 OAuth token 與 API key, 使各 adapter 保持無認證耦合.",
+      "sources": [
+        { "path": "provider/decorator.go", "line": 25, "end_line": 98, "label": "WithDecorator 優先序" },
+        { "path": "provider/credential/oauth.go", "line": 40, "end_line": 71, "label": "Source 橋接 auth" }
+      ]
+    },
+    {
+      "id": "provider_adapters",
+      "type": "cloud",
+      "label": "Vendor Adapters & Protocols",
+      "sublabel": "11 Adapters + sse/openaichat/systemone",
+      "tag": "provider/all",
+      "explanation": "各廠商 adapter 於 init() 自註冊 Entry; 依需求共用 protocol/sse framing, openaichat, openaiimage 或 systemone 等無狀態 codec.",
+      "sources": [
+        { "path": "provider/all/all.go", "line": 1, "end_line": 26, "label": "11 個內建 adapter" },
+        { "path": "provider/protocol/openaichat/codec.go", "line": 1, "end_line": 20, "label": "openaichat 共用 codec" },
+        { "path": "provider/protocol/systemone/doc.go", "line": 1, "end_line": 4, "label": "systemone 共用 codec" }
+      ]
+    },
+    {
+      "id": "external_apis",
+      "type": "external",
+      "label": "外部模型與多媒體 API",
+      "sublabel": "Anthropic / Google / Codex / MiniMax / Local",
+      "explanation": "外部雲端與本地服務端點: 涵蓋 LLM Chat/SSE, Image/Video/Music 生成, STT/TTS, Gemini Live WebSocket 與 TypeSafe/Laya 決策服務."
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "memory 持久化與脈絡層",
+      "wraps": ["memory_context", "memory_filestore"]
+    },
+    {
+      "kind": "region",
+      "label": "provider 能力與適配層",
+      "wraps": ["provider_registry", "provider_credential", "provider_adapters"]
+    }
+  ],
+  "connections": [
+    {
+      "id": "bootstrap-to-engine",
+      "from": "agent_bootstrap",
+      "to": "runtime_engine",
+      "label": "Run / Resume",
+      "variant": "emphasis"
+    },
+    {
+      "id": "bootstrap-to-provider",
+      "from": "agent_bootstrap",
+      "to": "provider_registry",
+      "label": "provider.New()"
+    },
+    {
+      "id": "bootstrap-to-memory",
+      "from": "agent_bootstrap",
+      "to": "memory_context",
+      "label": "選配 Window / Compactor",
+      "variant": "dashed"
+    },
+    {
+      "id": "engine-to-core",
+      "from": "runtime_engine",
+      "to": "core_pure",
+      "label": "Decide(State, Event)",
+      "variant": "emphasis"
+    },
+    {
+      "id": "engine-to-middleware",
+      "from": "runtime_engine",
+      "to": "middleware_chain",
+      "label": "chain(Instruction)",
+      "variant": "emphasis"
+    },
+    {
+      "id": "middleware-to-provider",
+      "from": "middleware_chain",
+      "to": "provider_registry",
+      "label": "Provider.Generate",
+      "variant": "emphasis"
+    },
+    {
+      "id": "engine-to-filestore",
+      "from": "runtime_engine",
+      "to": "memory_filestore",
+      "label": "Save State / Append WAL"
+    },
+    {
+      "id": "context-to-filestore",
+      "from": "memory_context",
+      "to": "memory_filestore",
+      "label": "Recoverer 重播讀取",
+      "variant": "dashed"
+    },
+    {
+      "id": "filestore-to-disk",
+      "from": "memory_filestore",
+      "to": "local_fs",
+      "label": "原子 JSON / JSONL"
+    },
+    {
+      "id": "registry-to-credential",
+      "from": "provider_registry",
+      "to": "provider_credential",
+      "label": "逐次解析 Auth",
+      "variant": "security"
+    },
+    {
+      "id": "registry-to-adapters",
+      "from": "provider_registry",
+      "to": "provider_adapters",
+      "label": "Entry Factory 派送",
+      "variant": "emphasis"
+    },
+    {
+      "id": "adapters-to-external",
+      "from": "provider_adapters",
+      "to": "external_apis",
+      "label": "HTTPS / SSE / WS",
+      "variant": "emphasis"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "core 與 runtime 執行邊界",
+      "items": [
+        "core 只依賴 Go stdlib，定義 State、Event、Instruction 與 Port 介面",
+        "runtime.Engine 以 core.Decide 純函式推進狀態，經 middleware 鏈執行指令",
+        "Steering 與 FollowUp 佇列於每步 Decide 前或完成前注入使用者訊息"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "middleware 攔截與安全預設",
+      "items": [
+        "preset.Default 按序組合 retry -> timeout -> budget -> loopguard",
+        "preset.Secure 追加 sandbox -> approval -> spotlight -> sanitizer",
+        "observability.Tracing 可選包覆每次指令為 OpenTelemetry span"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "memory 持久化與復原",
+      "items": [
+        "filestore 以原子寫檔存 states/<runID>.json，以 JSONL 附加 wal/<runID>.jsonl",
+        "checkpoint.Recoverer 依 LastInputSeq 重播 WAL 事件，不重呼 LLM",
+        "Window 與 Compactor 提供訊息數量與 token 上限裁切"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "provider 註冊與請求管線",
+      "items": [
+        "provider/all 以 init() 自註冊 11 個 adapter，採 capability 介面分離",
+        "WithDecorator 透過 provider/credential 橋接 auth，支援每次請求更新 OAuth token",
+        "withAccounting 依 pricing snapshot 為每次呼叫估算 canonical Cost"
+      ]
+    }
+  ]
+}

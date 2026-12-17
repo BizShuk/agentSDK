@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "92e383b1-0181-4e62-a337-1ae910176c7e",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "/Users/shuk/projects/ai/agentSDK/.archify/architecture-agent-layer-20261217-172900/candidate.json",
+  "output": "/Users/shuk/projects/ai/agentSDK/.archify/architecture-agent-layer-20261217-172900/agent-layer.html",
+  "specification": {
+    "sha256": "fd0a8d818ed7ef915392f02c61cb37b40b28ea27d41979ad380989e4d20a81c6",
+    "bytes": 10374
+  },
+  "artifact": {
+    "sha256": "be242cb9c3a413623b02e43c6f5deeabdf5f1c75fbb04c616bc26189e32c0db5",
+    "bytes": 964009
+  }
+}

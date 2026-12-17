@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "4c165bd2-3bb5-4cb0-bcad-e3b1438f6ac3",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "/Users/shuk/projects/ai/agentSDK/.archify/architecture-sdk-core-layers-20261217-172500/candidate.json",
+  "output": "/Users/shuk/projects/ai/agentSDK/.archify/architecture-sdk-core-layers-20261217-172500/sdk-core-layers.html",
+  "specification": {
+    "sha256": "fecd91077352c42b99be7e06fba78b7e433a38447a07dcbcc0c18a6d0a65f314",
+    "bytes": 12936
+  },
+  "artifact": {
+    "sha256": "5358419b34207d539fb148a06fc4ebc67d945aacf39dc14e56916d04e622aaa7",
+    "bytes": 971769
+  }
+}

@@ -1,0 +1,264 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "agentSDK agent/ 組合與生命週期架構",
+    "locale": "zh-TW",
+    "output": ".archify/architecture-agent-layer-20261217-172900/agent-layer.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/BizShuk/agentSDK.git",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "8b9bc0e3a2f48865b3100e418a1c3552a3c05700"
+    },
+    "views": [
+      {
+        "id": "bootstrap-pipeline",
+        "label": "Config 與 7 階段 Bootstrap",
+        "focus": ["agent_spec", "agent_host", "agent_bootstrap", "sdk_ports"],
+        "note": "Config.Prepare 依 4 階 Tier 展開並驗證, Bootstrap 依序組裝 Provider, Tools, Decide, Prompt, Safety 與 Memory."
+      },
+      {
+        "id": "lifecycle-loop",
+        "label": "Run 與 Interactive 迴圈",
+        "focus": ["app_caller", "agent_host", "runtime_engine"],
+        "note": "agent.Run 執行 safeRun 後, 若實作 Interactive 則透過 NextRound 與 advance 處理核准或續輪輸入."
+      },
+      {
+        "id": "harness-subpackages",
+        "label": "Core-only Harness 子套件",
+        "focus": ["agent_spec", "agent_permission", "agent_session", "agent_wire"],
+        "note": "spec, permission, session, wire 皆只依賴 core 與 stdlib, 保持可獨立測試與嵌入."
+      }
+    ]
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "app_caller",
+      "type": "frontend",
+      "label": "App / agent/cli",
+      "sublabel": "cli.Main / Run / agent.Once",
+      "tag": "process host",
+      "explanation": "cli.Main 綁定 SIGINT/SIGTERM, 建立 OpenForCLI Host 與 log, 呼叫 agent.Run 並轉成 exit code; 單次呼叫可使用 agent.Once 略過持久化.",
+      "sources": [
+        { "path": "agent/cli/cli.go", "line": 81, "end_line": 120, "label": "cli.Main 與 Run" },
+        { "path": "agent/once.go", "line": 15, "end_line": 41, "label": "Once / OnceStream" }
+      ]
+    },
+    {
+      "id": "agent_host",
+      "type": "backend",
+      "label": "agent Host & Lifecycle",
+      "sublabel": "New / Open / Run / Interactive",
+      "tag": "lifecycle",
+      "explanation": "agent.New 驗證設定與注入 Option; agent.Open 開啟 filestore; agent.Run 執行 safeRun, Interactive NextRound 回合與 Completer 結束回呼.",
+      "sources": [
+        { "path": "agent/agent.go", "line": 54, "end_line": 92, "label": "New 與 Runner 契約" },
+        { "path": "agent/host.go", "line": 33, "end_line": 77, "label": "Host 開啟與執行" },
+        { "path": "agent/lifecycle.go", "line": 21, "end_line": 109, "label": "Run 與 Interactive 迴圈" }
+      ]
+    },
+    {
+      "id": "agent_spec",
+      "type": "backend",
+      "label": "agent/spec",
+      "sublabel": "Config / Tier Expand / Validate",
+      "tag": "core only",
+      "explanation": "宣告式設定架構: 支援 oneshot/basic/standard/full 單調階梯展開 (explicit wins), 並驗證 model, reasoning, safety 與 limits 欄位.",
+      "sources": [
+        { "path": "agent/spec/spec.go", "line": 27, "end_line": 60, "label": "Config 宣告結構" },
+        { "path": "agent/spec/tier.go", "line": 83, "end_line": 120, "label": "Expand 階梯展開" },
+        { "path": "agent/spec/validate.go", "line": 27, "end_line": 58, "label": "Validate 檢查" }
+      ]
+    },
+    {
+      "id": "agent_bootstrap",
+      "type": "backend",
+      "label": "Bootstrap 7 階段組裝",
+      "sublabel": "Provider->Tools->Decide->Safety->Engine",
+      "tag": "composition",
+      "explanation": "依固定相依順序組裝: 1.Provider -> 2.Tools & Subagent Spawner -> 3.Decide -> 4.Prompt/Skills -> 5.Safety -> 6.Memory/Sessions -> 7.Engine 與 Listener.",
+      "sources": [
+        { "path": "agent/build.go", "line": 46, "end_line": 134, "label": "7 階段 Bootstrap" },
+        { "path": "agent/sources.go", "line": 16, "end_line": 44, "label": "BuildSources 組合" },
+        { "path": "agent/options.go", "line": 49, "end_line": 60, "label": "buildProvider 解析" }
+      ]
+    },
+    {
+      "id": "agent_permission",
+      "type": "security",
+      "label": "agent/permission",
+      "sublabel": "Mode x Rules (deny>ask>allow)",
+      "tag": "core only",
+      "explanation": "實作 core.ApprovalPolicy: 結合 Mode (default/acceptEdits/plan/bypass) 與工具規格比對規則 (如 Bash(git:*)), 未命中時依 Autonomy L0-L4 降級判斷.",
+      "sources": [
+        { "path": "agent/permission/permission.go", "line": 42, "end_line": 74, "label": "permission.Engine" }
+      ]
+    },
+    {
+      "id": "agent_session",
+      "type": "backend",
+      "label": "agent/session",
+      "sublabel": "Meta Sidecar, List, Fork 樹",
+      "tag": "core only",
+      "explanation": "在 StateStore 與 WriteAheadLog 之上管理 session sidecar metadata, 依工作目錄篩選歷史工作階段, 並建立 fork 系譜樹.",
+      "sources": [
+        { "path": "agent/session/session.go", "line": 41, "end_line": 91, "label": "session.Manager" }
+      ]
+    },
+    {
+      "id": "agent_wire",
+      "type": "frontend",
+      "label": "agent/wire",
+      "sublabel": "StreamEvent -> JSONL / RPC / Print",
+      "tag": "core only",
+      "explanation": "無頭輸出與 RPC 封裝層: wire.Sink 實作 core.EventSink, 將執行期 StreamEvent 與終端 Result/Error 轉為穩定的 JSONL Envelope.",
+      "sources": [
+        { "path": "agent/wire/wire.go", "line": 54, "end_line": 120, "label": "Envelope 與 wire.Sink" }
+      ]
+    },
+    {
+      "id": "sdk_ports",
+      "type": "cloud",
+      "label": "Provider / Tools / Reasoning",
+      "sublabel": "provider.New, builtin, skill, prompt",
+      "explanation": "Bootstrap 組裝的外部能力模組: 包含模型 Adapter, 內建工具與 Subagent Spawner, 6 種推理策略規則以及 prompt.Builder.",
+      "sources": [
+        { "path": "agent/options.go", "line": 49, "end_line": 60, "label": "建構 provider" },
+        { "path": "agent/build.go", "line": 140, "end_line": 182, "label": "註冊 Tools 與 Spawner" }
+      ]
+    },
+    {
+      "id": "runtime_engine",
+      "type": "backend",
+      "label": "runtime.Engine",
+      "sublabel": "safeRun / advance / Subagent Run",
+      "tag": "loop shell",
+      "explanation": "執行殼承接組裝完成的 Step, Model, Tools, Middleware, Approval, Store/WAL 與 Sink; 亦供 Subagent 建立隔離回合預算的子 Engine.",
+      "sources": [
+        { "path": "agent/lifecycle.go", "line": 133, "end_line": 152, "label": "advance 續輪與審批" },
+        { "path": "agent/build.go", "line": 201, "end_line": 253, "label": "subagentRunner" }
+      ]
+    },
+    {
+      "id": "memory_store",
+      "type": "database",
+      "label": "Host 資料目錄",
+      "sublabel": "states/*.json, wal/*.jsonl, sessions/*.json",
+      "tag": "local disk",
+      "explanation": "存放於 ~/.config/<appName>/data 下的 State 快照, WAL 事件日誌與 session metadata sidecar 檔案.",
+      "sources": [
+        { "path": "agent/host.go", "line": 43, "end_line": 56, "label": "filestore 初始化" },
+        { "path": "agent/session/session.go", "line": 78, "end_line": 91, "label": "session sidecar 寫檔" }
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "caller-to-host",
+      "from": "app_caller",
+      "to": "agent_host",
+      "label": "New / Open / Run",
+      "variant": "emphasis"
+    },
+    {
+      "id": "host-to-spec",
+      "from": "agent_host",
+      "to": "agent_spec",
+      "label": "Config.Prepare()"
+    },
+    {
+      "id": "host-to-bootstrap",
+      "from": "agent_host",
+      "to": "agent_bootstrap",
+      "label": "Bootstrap(ctx, host)",
+      "variant": "emphasis"
+    },
+    {
+      "id": "host-to-store",
+      "from": "agent_host",
+      "to": "memory_store",
+      "label": "開啟 StateStore + WAL"
+    },
+    {
+      "id": "bootstrap-to-ports",
+      "from": "agent_bootstrap",
+      "to": "sdk_ports",
+      "label": "建構 Provider/Tools/Prompt",
+      "variant": "emphasis"
+    },
+    {
+      "id": "bootstrap-to-permission",
+      "from": "agent_bootstrap",
+      "to": "agent_permission",
+      "label": "建立 ApprovalPolicy",
+      "variant": "security"
+    },
+    {
+      "id": "bootstrap-to-session",
+      "from": "agent_bootstrap",
+      "to": "agent_session",
+      "label": "建立 session.Manager"
+    },
+    {
+      "id": "bootstrap-to-engine",
+      "from": "agent_bootstrap",
+      "to": "runtime_engine",
+      "label": "組裝並執行 Engine",
+      "variant": "emphasis"
+    },
+    {
+      "id": "session-to-store",
+      "from": "agent_session",
+      "to": "memory_store",
+      "label": "讀寫 session meta"
+    },
+    {
+      "id": "engine-to-permission",
+      "from": "runtime_engine",
+      "to": "agent_permission",
+      "label": "ApprovalGate 查詢",
+      "variant": "security"
+    },
+    {
+      "id": "engine-to-wire",
+      "from": "runtime_engine",
+      "to": "agent_wire",
+      "label": "StreamEvent 輸出",
+      "variant": "dashed"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "宣告式與執行期分離 (spec vs agent)",
+      "items": [
+        "agent/spec 只 import core，負責 4 階 Tier (oneshot/basic/standard/full) 展開與驗證",
+        "不可序列化的依賴 (Provider, Hook, Custom Tool, Sink, Listener) 經 agent.Option 注入",
+        "agent.Once 直接以 oneshot tier 跑單次模型呼叫，不需 Host 與持久化"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "7 階段 Bootstrap 與生命週期",
+      "items": [
+        "依序建構 Provider -> Tools/Subagents -> Decide -> Prompt/Skills -> Safety -> Memory/Sessions -> Engine",
+        "agent.Run 以 safeRun 捕捉 panic 並持久化 FAILED 狀態，支援 Interactive NextRound 續輪",
+        "agent/cli 提供 SIGINT/SIGTERM 取消訊號、log 檔初始化與 exit code 映射"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Core-only Harness 子套件",
+      "items": [
+        "agent/permission 結合 Mode 與 Rules，同一個 Engine 同時注入 preset.Secure 與 runtime.Approval",
+        "agent/session 在 StateStore/WAL 之上維護 session sidecar 與 fork 系譜樹",
+        "agent/wire 將 core.StreamEvent 轉成穩定的 JSONL Envelope 供無頭端或 RPC 消費"
+      ]
+    }
+  ]
+}
