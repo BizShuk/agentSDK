@@ -17,7 +17,7 @@ import (
 	"github.com/bizshuk/agentsdk/core"
 	"github.com/bizshuk/agentsdk/provider"
 	_ "github.com/bizshuk/agentsdk/provider/all"
-	gosdkconfig "github.com/bizshuk/gosdk/config"
+	gosdkconfig "github.com/bizshuk/gosdk/v2/config"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 	"github.com/spf13/viper"
