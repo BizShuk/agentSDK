@@ -1,45 +1,33 @@
 # TODO
 
-- [ ] credential key should be just placeholder, and replace by env and .env
-  - 部分前進（2026-07-22）：`spec.Model.APIKeyEnv` 讓設定檔指名`環境變數名稱`而非密鑰本身；`provider.Options.APIKey` 的字面值只走程式注入，設定檔無此欄位。完整方案（憑證儲存改 placeholder）仍待開 plan
+## Provider 認證與能力 (Provider Auth & Capabilities)
+
+- [ ] [P1] [feature] credential key should be just placeholder, and replace by env and .env
+  - 部分前進 (2026-07-22): `spec.Model.APIKeyEnv` 讓設定檔指名`環境變數名稱`而非密鑰本身; `provider.Options.APIKey` 的字面值只走程式注入, 設定檔無此欄位. 完整方案 (憑證儲存改 placeholder) 仍待開 plan
   - Placeholder 方案的落腳處是 `provider/credential`
+- [ ] [P1] [feature] `provider/credential` 尚無 caller - `Source.Decorator()` 與 `Login` 已就緒, 但沒有 CLI 或 agent 接上去. 接線是獨立題目 (login 子指令 + `spec` 增加 credential source 開關)
+- [ ] [P2] [feature] Audio capability: 先選定 `speech synthesis`, `transcription`, `audio-chat input` 的獨立 contract 與真實 adapter consumer, 再把 `provider/sample --type audio` 從 typed unsupported 接到對應 factory; 不得直接把三種 wire API 合成單一 fat interface. 已落地的 `MusicGenerator` 是 sibling capability, 不代表 generic audio 已定義
+- [ ] [P4] [feature] Decision capability 進階整合: 待出現真實 consumer 再評估 agent tool / middleware gate 接線, TypeSafe Jev images / `box` danger-zone headers, 以及 `/v1/systemone/batch` (laya 0.3.21 目前未提供 batch endpoint)
 
-## Provider 認證與能力
+## Agent 組裝與設定 (Agent Assembly & Config)
 
-- [ ] `bizshuk/auth` 仍是未發布的 pseudo-version，`go work sync` 對它 `404`（靠 module cache
-      才建得起來）。它現在是 `provider/credential` 的硬依賴，release 順序需處理：
-      `auth` → root
-- [ ] `provider/credential` 尚無 caller —— `Source.Decorator()` 與 `Login` 已就緒，
-      但沒有 CLI 或 agent 接上去。接線是獨立題目（login 子指令 + `spec` 增加 credential source 開關）
-- [ ] Audio capability：先選定 `speech synthesis`、`transcription`、`audio-chat input`
-      的獨立 contract 與真實 adapter consumer，再把 `provider/sample --type audio` 從 typed
-      unsupported 接到對應 factory；不得直接把三種 wire API 合成單一 fat interface。
-      已落地的 `MusicGenerator` 是 sibling capability，不代表 generic audio 已定義
-- [ ] Decision capability 進階整合：待出現真實 consumer 再評估 agent tool / middleware gate 接線、TypeSafe Jev images / `box` danger-zone headers，以及 `/v1/systemone/batch`（laya 0.3.21 目前未提供 batch endpoint）
+- [ ] [P2] [feature] `agent` 尚無 settings 檔階層載入 (`~/.config/<app>/agent.yaml` → 專案 `agent.yaml` 的合併), 與 hook/permission 的 settings 層一起做
+- [ ] [P4] [feature] 恢復 token counting: 先出現真實 production consumer, 再以 optional `core.TokenCounter` 接線; 每個 provider 必須採 vendor-native 或明確定義的 tokenizer, 並補 budget integration / adapter contract tests, 不把 heuristic `CountTokens` 塞回 `core.Provider`
 
-## Agent 組裝與設定
+## Runtime 與 Harness UX
 
-- [ ] 恢復 token counting：先出現真實 production consumer，再以 optional `core.TokenCounter`
-      接線；每個 provider 必須採 vendor-native 或明確定義的 tokenizer，並補 budget integration /
-      adapter contract tests，不把 heuristic `CountTokens` 塞回 `core.Provider`
-- [ ] `agent` 尚無 settings 檔階層載入（`~/.config/<app>/agent.yaml` → 專案 `agent.yaml` 的合併），與 hook/permission 的 settings 層一起做
+- [ ] [P1] [bug] `runtime`: follow-up phase reset 目前只認 `think_then_act.phase`, 其他五個 rule 需通用 reset 慣例
+- [ ] [P2] [feature] `hook`/`permission`: settings 檔載入層 (JSON → Rules), 對齊 claude-code settings 階層
+- [ ] [P2] [feature] `wire`: approval_request/human_decision 與 Engine HITL 的實際串接 (目前只有 envelope 定義)
+- [ ] [P2] [feature] `session`: in-place tree branching (pi /tree 式單檔多分支) 與 rewind
+- [ ] [P2] [feature] `runtime`: "round-trip-without-execution" 機制 - 拿到 model 完整 assistant 回應 (含 `tool_calls`) 但不真的執行; 目前 short-circuit 只 cover "model 沒 tool_calls → COMPLETED", 有 tool_calls 就會 dispatch. 三條可行方向: (a) 新增 `INSTRUCTION_RETURN_TOOL_DECISION` + `RUN_STATUS_AWAITING_DECISION`, (b) `Engine.DryRun()` 模式在第一個 CALL_MODEL 後強制停下並把 `ModelResult.ToolCalls` 暴露給 caller, (c) 寫一個 `RejectTools` rule 在 "看到 tool_calls 時改 emit RETURN". 動工前先開 plan 並對齊 wire format (instruction kind 是否進 `core.Instruction` 的穩定區). 部分建材已就緒 (2026-07-24): `MaxToolCalls` 的 continue-gate 已示範 "整批不執行 → 暫停 → 人工決定 resume/stop", 可作方向 (b) 的暫停機制參考.
+- [ ] [P2] [feature] streaming delta: provider 原生 SSE 接進 `core.StreamEvent` (目前只有 folded events; `STREAM_MESSAGE_DELTA` 保留位)
+- [ ] [P3] [feature] `contextfile`: auto-memory 寫回 (MEMORY.md 索引式)
 
-## Harness/UX
+## Architecture
 
-- [ ] `hook`/`permission`：settings 檔載入層（JSON → Rules），對齊 claude-code settings 階層
-- [ ] `runtime`：follow-up phase reset 目前只認 `think_then_act.phase`，其他五個 rule 需通用 reset 慣例
-- [ ] `wire`：approval_request/human_decision 與 Engine HITL 的實際串接（目前只有 envelope 定義）
-- [ ] `session`：in-place tree branching（pi /tree 式單檔多分支）與 rewind
-- [ ] `runtime`：「round-trip-without-execution」機制 —— 拿到 model 完整 assistant 回應（含 `tool_calls`）但不真的執行；目前 short-circuit 只 cover「model 沒 tool_calls → COMPLETED」，有 tool_calls 就會 dispatch。三條可行方向：(a) 新增 `INSTRUCTION_RETURN_TOOL_DECISION` + `RUN_STATUS_AWAITING_DECISION`，(b) `Engine.DryRun()` 模式在第一個 CALL_MODEL 後強制停下並把 `ModelResult.ToolCalls` 暴露給 caller，(c) 寫一個 `RejectTools` rule 在「看到 tool_calls 時改 emit RETURN」。動工前先開 plan 並對齊 wire format（instruction kind 是否進 `core.Instruction` 的穩定區）。部分建材已就緒（2026-07-24）：`MaxToolCalls` 的 continue-gate 已示範「整批不執行 → 暫停 → 人工決定 resume/stop」，可作方向 (b) 的暫停機制參考。
-- [ ] `contextfile`：auto-memory 寫回（MEMORY.md 索引式）
-- [ ] streaming delta：provider 原生 SSE 接進 `core.StreamEvent`（目前只有 folded events；`STREAM_MESSAGE_DELTA` 保留位）
-
-## 跨 repo 約束 (Cross-repo Constraints)
-
-- [ ] 若外部 `bizshuk/proxy` 之後改用 `core.Part` 作 canonical message IR：Anthropic
-      `thinking` 與 Responses `reasoning` 必須映射為 `PART_KIND_REASONING`，opaque
-      continuation state 不可降格成 plain text。該 repo 負責解碼其版本化 signature
-      envelope；本 repo 負責維持 `core.Part` / `ReasoningState` 契約不變。
+- [ ] [P0] [chore] `bizshuk/auth` 仍是未發布的 pseudo-version, `go work sync` 對它 `404` (靠 module cache 才建得起來). 它現在是 `provider/credential` 的硬依賴, release 順序需處理: `auth` → root
+- [ ] [P4] [docs] 若外部 `bizshuk/proxy` 之後改用 `core.Part` 作 canonical message IR: Anthropic `thinking` 與 Responses `reasoning` 必須映射為 `PART_KIND_REASONING`, opaque continuation state 不可降格成 plain text. 該 repo 負責解碼其版本化 signature envelope; 本 repo 負責維持 `core.Part` / `ReasoningState` 契約不變.
 
 ## Archive
 
