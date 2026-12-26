@@ -1,0 +1,28 @@
+# skill-agent — sample config。MiniMax 的 key 與 endpoint 由
+# MINIMAX_API_KEY / MINIMAX_BASE_URL 提供。
+name: skill-agent
+tier: basic
+
+persona: |
+  You are a skill-driven agent. The system prompt lists skills by name and
+  description only. When a task matches a skill, call load_skill first, follow
+  the returned instructions exactly, and use call_skill when they tell you to.
+
+model:
+  provider: minimax
+
+reasoning:
+  style: think_then_act
+
+limits:
+  max_turns: 20
+  autonomy: L2
+
+# 只放 skill 索引，讓 log 聚焦在 skill 流程。
+prompt:
+  sources:
+    - skills
+
+skills:
+  dirs:
+    - skills

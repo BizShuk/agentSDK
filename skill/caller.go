@@ -1,0 +1,109 @@
+package skill
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/bizshuk/agentsdk/core"
+)
+
+const (
+	// CALL_TOOL_NAME is the registry name of the skill-script tool.
+	CALL_TOOL_NAME = "call_skill"
+
+	// SCRIPT_NAME is the executable a skill may bundle next to SKILL.md.
+	SCRIPT_NAME = "run.sh"
+
+	// DEFAULT_SCRIPT_TIMEOUT bounds one script run.
+	DEFAULT_SCRIPT_TIMEOUT = 30 * time.Second
+
+	// SCRIPT_WAIT_DELAY bounds the wait for children that outlive a killed
+	// script while still holding its output pipes.
+	SCRIPT_WAIT_DELAY = time.Second
+)
+
+// Caller implements core.Tool ("call_skill"): it runs the script bundled
+// with a skill. The model picks the skill and its stdin; the binary and argv
+// are fixed. High risk like Bash, so an approval gate applies when wired.
+type Caller struct {
+	reg     *Registry
+	timeout time.Duration
+}
+
+// NewCaller builds a Caller over reg.
+func NewCaller(reg *Registry) *Caller {
+	return &Caller{reg: reg, timeout: DEFAULT_SCRIPT_TIMEOUT}
+}
+
+// Name implements core.Tool.
+func (c *Caller) Name() string { return CALL_TOOL_NAME }
+
+// Spec implements core.Tool.
+func (c *Caller) Spec() core.ToolSpec {
+	return core.ToolSpec{
+		Name: CALL_TOOL_NAME,
+		Description: "Run the script bundled with a skill and return its output. " +
+			"Call load_skill first and follow its instructions. Skills with a script: " +
+			strings.Join(c.reg.scripted(), ", "),
+		Parameters: &core.JSONSchema{
+			Type: "object",
+			Properties: map[string]*core.JSONSchema{
+				"name":  {Type: "string"},
+				"input": {Type: "string"},
+			},
+			Required: []string{"name", "input"},
+		},
+		Risk: core.RISK_LEVEL_HIGH,
+	}
+}
+
+type callArgs struct {
+	Name  string `json:"name"`
+	Input string `json:"input"` // passed to the script on stdin
+}
+
+// Call implements core.Tool. Expected failures are encoded into ToolResult
+// so the model sees the script's own error text.
+func (c *Caller) Call(ctx context.Context, raw json.RawMessage) (core.ToolResult, error) {
+	fail := func(msg string) (core.ToolResult, error) {
+		return core.ToolResult{Name: CALL_TOOL_NAME, OK: false, Error: msg}, nil
+	}
+	var args callArgs
+	if err := json.Unmarshal(raw, &args); err != nil {
+		return fail(fmt.Sprintf("bad call_skill args: %v", err))
+	}
+	if args.Name == "" {
+		return fail("call_skill requires name")
+	}
+	script, err := c.reg.Script(args.Name)
+	if err != nil {
+		return fail(err.Error())
+	}
+	// exec needs an absolute path: a bare relative one may resolve via PATH.
+	script, err = filepath.Abs(script)
+	if err != nil {
+		return fail(fmt.Sprintf("skill %s: %v", args.Name, err))
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, c.timeout)
+	defer cancel()
+	var stdout, stderr bytes.Buffer
+	cmd := exec.CommandContext(ctx, script)
+	cmd.Stdin = strings.NewReader(args.Input)
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	cmd.WaitDelay = SCRIPT_WAIT_DELAY
+	if err := cmd.Run(); err != nil {
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			return fail(fmt.Sprintf("skill %s: timed out after %s", args.Name, c.timeout))
+		}
+		return fail(fmt.Sprintf("skill %s: %v: %s", args.Name, err, strings.TrimSpace(stderr.String())))
+	}
+	return core.ToolResult{Name: CALL_TOOL_NAME, OK: true, Output: strings.TrimSpace(stdout.String())}, nil
+}
