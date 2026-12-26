@@ -18,10 +18,11 @@
 //
 //	skill.go     — package doc, Skill summary type, RenderTemplate helper
 //	command.go   — Command summary type, ARGUMENTS_PLACEHOLDER, Registry.ExpandCommand
-//	registry.go  — Registry, NewRegistry, Discover{Skills,Commands,Subagents}, listings, Body, SystemPrompt
-//	caller.go    — Caller (core.Tool "call_skill"), runs a skill's run.sh
-//	loader.go    — Loader (core.Tool "load_skill")
-//	subagent.go  — SubAgent, ParseDef, Spawner (core.Tool "task"), Depth/WithDepth
+//	registry.go  — Registry, NewRegistry, Discover{Skills,Commands,Subagents}, listings, Body, Script, SystemPrompt
+//	subagent.go  — SubAgent, ParseDef, DiscoverDefs
+//
+// The tools over these definitions (load_skill, call_skill, task) live in
+// tool/builtin.
 package skill
 
 import "strings"

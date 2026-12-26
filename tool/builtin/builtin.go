@@ -1,5 +1,7 @@
-// Package builtin ships built-in agent tools — Read, Write, Edit, Mv, Bash, Glob, Grep —
-// that any agent can register as a complete set or an allowlist.
+// Package builtin ships the SDK's built-in agent tools. Read, Write, Edit, Mv,
+// Bash, Glob and Grep register as a complete set or an allowlist. LoadSkill,
+// CallSkill and Task need a skill registry or subagent runner, so the
+// composition root constructs and registers them itself.
 package builtin
 
 import (
@@ -11,7 +13,7 @@ import (
 	"github.com/bizshuk/agentsdk/tool"
 )
 
-// BuiltinNames lists every built-in tool name in a stable order.
+// BuiltinNames lists every allowlist-selectable tool name in a stable order.
 func BuiltinNames() []string {
 	return []string{NAME_READ, NAME_WRITE, NAME_EDIT, NAME_MV, NAME_BASH, NAME_GLOB, NAME_GREP}
 }

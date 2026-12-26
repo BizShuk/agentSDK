@@ -1,4 +1,4 @@
-package skill
+package builtin
 
 import (
 	"bytes"
@@ -12,14 +12,12 @@ import (
 	"time"
 
 	"github.com/bizshuk/agentsdk/core"
+	"github.com/bizshuk/agentsdk/skill"
 )
 
 const (
-	// CALL_TOOL_NAME is the registry name of the skill-script tool.
-	CALL_TOOL_NAME = "call_skill"
-
-	// SCRIPT_NAME is the executable a skill may bundle next to SKILL.md.
-	SCRIPT_NAME = "run.sh"
+	// NAME_CALL_SKILL is the registry name of the skill-script tool.
+	NAME_CALL_SKILL = "call_skill"
 
 	// DEFAULT_SCRIPT_TIMEOUT bounds one script run.
 	DEFAULT_SCRIPT_TIMEOUT = 30 * time.Second
@@ -29,29 +27,29 @@ const (
 	SCRIPT_WAIT_DELAY = time.Second
 )
 
-// Caller implements core.Tool ("call_skill"): it runs the script bundled
+// CallSkill implements core.Tool ("call_skill"): it runs the script bundled
 // with a skill. The model picks the skill and its stdin; the binary and argv
 // are fixed. High risk like Bash, so an approval gate applies when wired.
-type Caller struct {
-	reg     *Registry
+type CallSkill struct {
+	reg     *skill.Registry
 	timeout time.Duration
 }
 
-// NewCaller builds a Caller over reg.
-func NewCaller(reg *Registry) *Caller {
-	return &Caller{reg: reg, timeout: DEFAULT_SCRIPT_TIMEOUT}
+// NewCallSkill builds a CallSkill over reg.
+func NewCallSkill(reg *skill.Registry) *CallSkill {
+	return &CallSkill{reg: reg, timeout: DEFAULT_SCRIPT_TIMEOUT}
 }
 
 // Name implements core.Tool.
-func (c *Caller) Name() string { return CALL_TOOL_NAME }
+func (c *CallSkill) Name() string { return NAME_CALL_SKILL }
 
 // Spec implements core.Tool.
-func (c *Caller) Spec() core.ToolSpec {
+func (c *CallSkill) Spec() core.ToolSpec {
 	return core.ToolSpec{
-		Name: CALL_TOOL_NAME,
+		Name: NAME_CALL_SKILL,
 		Description: "Run the script bundled with a skill and return its output. " +
 			"Call load_skill first and follow its instructions. Skills with a script: " +
-			strings.Join(c.reg.scripted(), ", "),
+			strings.Join(c.reg.Scripted(), ", "),
 		Parameters: &core.JSONSchema{
 			Type: "object",
 			Properties: map[string]*core.JSONSchema{
@@ -64,18 +62,18 @@ func (c *Caller) Spec() core.ToolSpec {
 	}
 }
 
-type callArgs struct {
+type callSkillArgs struct {
 	Name  string `json:"name"`
 	Input string `json:"input"` // passed to the script on stdin
 }
 
 // Call implements core.Tool. Expected failures are encoded into ToolResult
 // so the model sees the script's own error text.
-func (c *Caller) Call(ctx context.Context, raw json.RawMessage) (core.ToolResult, error) {
+func (c *CallSkill) Call(ctx context.Context, raw json.RawMessage) (core.ToolResult, error) {
 	fail := func(msg string) (core.ToolResult, error) {
-		return core.ToolResult{Name: CALL_TOOL_NAME, OK: false, Error: msg}, nil
+		return core.ToolResult{Name: NAME_CALL_SKILL, OK: false, Error: msg}, nil
 	}
-	var args callArgs
+	var args callSkillArgs
 	if err := json.Unmarshal(raw, &args); err != nil {
 		return fail(fmt.Sprintf("bad call_skill args: %v", err))
 	}
@@ -105,5 +103,5 @@ func (c *Caller) Call(ctx context.Context, raw json.RawMessage) (core.ToolResult
 		}
 		return fail(fmt.Sprintf("skill %s: %v: %s", args.Name, err, strings.TrimSpace(stderr.String())))
 	}
-	return core.ToolResult{Name: CALL_TOOL_NAME, OK: true, Output: strings.TrimSpace(stdout.String())}, nil
+	return core.ToolResult{Name: NAME_CALL_SKILL, OK: true, Output: strings.TrimSpace(stdout.String())}, nil
 }

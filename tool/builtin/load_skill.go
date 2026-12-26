@@ -1,4 +1,4 @@
-package skill
+package builtin
 
 import (
 	"context"
@@ -6,28 +6,29 @@ import (
 	"fmt"
 
 	"github.com/bizshuk/agentsdk/core"
+	"github.com/bizshuk/agentsdk/skill"
 )
 
-// LOAD_TOOL_NAME is the registry name of the skill-body loading tool.
-const LOAD_TOOL_NAME = "load_skill"
+// NAME_LOAD_SKILL is the registry name of the skill-body loading tool.
+const NAME_LOAD_SKILL = "load_skill"
 
-// Loader implements core.Tool ("load_skill"): the second stage of
+// LoadSkill implements core.Tool ("load_skill"): the second stage of
 // progressive disclosure, returning the body of a skill the model picked
 // from the SystemPrompt index.
-type Loader struct {
-	reg *Registry
+type LoadSkill struct {
+	reg *skill.Registry
 }
 
-// NewLoader builds a Loader over reg.
-func NewLoader(reg *Registry) *Loader { return &Loader{reg: reg} }
+// NewLoadSkill builds a LoadSkill over reg.
+func NewLoadSkill(reg *skill.Registry) *LoadSkill { return &LoadSkill{reg: reg} }
 
 // Name implements core.Tool.
-func (l *Loader) Name() string { return LOAD_TOOL_NAME }
+func (l *LoadSkill) Name() string { return NAME_LOAD_SKILL }
 
 // Spec implements core.Tool.
-func (l *Loader) Spec() core.ToolSpec {
+func (l *LoadSkill) Spec() core.ToolSpec {
 	return core.ToolSpec{
-		Name:        LOAD_TOOL_NAME,
+		Name:        NAME_LOAD_SKILL,
 		Description: "Load the full instructions of one skill from the Available skills list. Call this before following a skill.",
 		Parameters: &core.JSONSchema{
 			Type:       "object",
@@ -38,17 +39,17 @@ func (l *Loader) Spec() core.ToolSpec {
 	}
 }
 
-type loadArgs struct {
+type loadSkillArgs struct {
 	Name string `json:"name"`
 }
 
 // Call implements core.Tool. Expected failures are encoded into ToolResult
 // so the model can correct the name.
-func (l *Loader) Call(_ context.Context, raw json.RawMessage) (core.ToolResult, error) {
+func (l *LoadSkill) Call(_ context.Context, raw json.RawMessage) (core.ToolResult, error) {
 	fail := func(msg string) (core.ToolResult, error) {
-		return core.ToolResult{Name: LOAD_TOOL_NAME, OK: false, Error: msg}, nil
+		return core.ToolResult{Name: NAME_LOAD_SKILL, OK: false, Error: msg}, nil
 	}
-	var args loadArgs
+	var args loadSkillArgs
 	if err := json.Unmarshal(raw, &args); err != nil {
 		return fail(fmt.Sprintf("bad load_skill args: %v", err))
 	}
@@ -59,5 +60,5 @@ func (l *Loader) Call(_ context.Context, raw json.RawMessage) (core.ToolResult, 
 	if err != nil {
 		return fail(err.Error())
 	}
-	return core.ToolResult{Name: LOAD_TOOL_NAME, OK: true, Output: body}, nil
+	return core.ToolResult{Name: NAME_LOAD_SKILL, OK: true, Output: body}, nil
 }

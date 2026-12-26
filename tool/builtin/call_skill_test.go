@@ -1,4 +1,4 @@
-package skill
+package builtin
 
 import (
 	"context"
@@ -9,11 +9,12 @@ import (
 	"time"
 
 	"github.com/bizshuk/agentsdk/core"
+	"github.com/bizshuk/agentsdk/skill"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-func TestCallerCall(t *testing.T) {
+func TestCallSkill_Call(t *testing.T) {
 	dir := t.TempDir()
 	scripts := map[string]string{
 		"echo":  "#!/bin/sh\nprintf 'got '; cat\n",
@@ -24,13 +25,13 @@ func TestCallerCall(t *testing.T) {
 	for name, script := range scripts {
 		writeFile(t, filepath.Join(dir, name, "SKILL.md"), "body")
 		if script != "" {
-			require.NoError(t, os.WriteFile(filepath.Join(dir, name, SCRIPT_NAME), []byte(script), 0o700))
+			require.NoError(t, os.WriteFile(filepath.Join(dir, name, skill.SCRIPT_NAME), []byte(script), 0o700))
 		}
 	}
-	reg := NewRegistry()
+	reg := skill.NewRegistry()
 	require.NoError(t, reg.DiscoverSkills(dir))
 	require.True(t, reg.HasScripts())
-	caller := NewCaller(reg)
+	caller := NewCallSkill(reg)
 	assert.Equal(t, core.RISK_LEVEL_HIGH, caller.Spec().Risk)
 	assert.Contains(t, caller.Spec().Description, "echo, fails, slow")
 

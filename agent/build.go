@@ -158,9 +158,9 @@ func (a *Agent) buildTools(cwd, userDir string, prov core.Provider, skills *skil
 	}
 
 	if hasSkills {
-		reg.Register(skill.NewLoader(skills))
+		reg.Register(builtin.NewLoadSkill(skills))
 		if skills.HasScripts() {
-			reg.Register(skill.NewCaller(skills))
+			reg.Register(builtin.NewCallSkill(skills))
 		}
 	}
 	for _, t := range a.deps.tools {
@@ -180,9 +180,9 @@ func (a *Agent) buildTools(cwd, userDir string, prov core.Provider, skills *skil
 			if err != nil {
 				return nil, err
 			}
-			spawner := skill.NewSpawner(run, defs...)
-			spawner.MaxDepth = a.cfg.Subagents.MaxDepth
-			reg.Register(spawner)
+			task := builtin.NewTask(run, defs...)
+			task.MaxDepth = a.cfg.Subagents.MaxDepth
+			reg.Register(task)
 		}
 	}
 	return reg, nil
@@ -205,7 +205,7 @@ func discoverSubagentDefs(cfg Config, userDir, cwd string) ([]skill.SubAgent, er
 
 // subagentRunner uses an ephemeral engine with the shared provider and its
 // own turn budget.
-func (a *Agent) subagentRunner(prov core.Provider) (skill.RunFunc, error) {
+func (a *Agent) subagentRunner(prov core.Provider) (builtin.TaskRunFunc, error) {
 	maxTurns := a.cfg.Subagents.MaxTurns
 	autonomy, err := core.ParseAutonomyLevel(a.cfg.Limits.Autonomy)
 	if err != nil {
@@ -252,7 +252,7 @@ func (a *Agent) subagentRunner(prov core.Provider) (skill.RunFunc, error) {
 		}
 		st.Messages = append(st.Messages, message(core.ROLE_USER, promptText))
 
-		final, err := sub.Run(skill.WithDepth(ctx, skill.Depth(ctx)+1), st)
+		final, err := sub.Run(builtin.WithTaskDepth(ctx, builtin.TaskDepth(ctx)+1), st)
 		if err != nil {
 			return "", err
 		}

@@ -10,6 +10,9 @@ import (
 	"github.com/bizshuk/agentsdk/utils/frontmatter"
 )
 
+// SCRIPT_NAME is the executable a skill may bundle next to SKILL.md.
+const SCRIPT_NAME = "run.sh"
+
 // Registry indexes skills, commands, and subagents from any number of
 // directories.
 // Later discoveries override earlier ones by name (project over user).
@@ -167,10 +170,10 @@ func (r *Registry) Script(name string) (string, error) {
 }
 
 // HasScripts reports whether any skill bundles a script.
-func (r *Registry) HasScripts() bool { return len(r.scripted()) > 0 }
+func (r *Registry) HasScripts() bool { return len(r.Scripted()) > 0 }
 
-// scripted lists the names of skills that bundle a script, sorted.
-func (r *Registry) scripted() []string {
+// Scripted lists the names of skills that bundle a script, sorted.
+func (r *Registry) Scripted() []string {
 	var out []string
 	for _, s := range r.Skills() {
 		if _, err := r.Script(s.Name); err == nil {

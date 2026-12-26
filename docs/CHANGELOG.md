@@ -7,6 +7,15 @@
 日期優先沿用來源文字；來源未標日期時，採該項目首次出現於 Git history 的日期。
 本檔記錄歷史事實，識別符可能已在後續重構中改名或移除。
 
+## 2026-12-26
+
+### Skill 與 subagent tool 移入 `tool/builtin`
+
+- `load_skill`、`call_skill`、`task` 改由 `tool/builtin` 提供，`skill` 只保留定義解析與索引；
+  tool 名稱、schema 與註冊條件不變。
+- Breaking：`skill.Loader`／`Caller`／`Spawner` 改為 `builtin.LoadSkill`／`CallSkill`／`Task`，
+  `skill.RunFunc`、`Depth`、`WithDepth` 改為 `builtin.TaskRunFunc`、`TaskDepth`、`WithTaskDepth`。
+
 ## 2026-12-24
 
 ### `load_skill` / `call_skill` 內建與 MiniMax cache 用量

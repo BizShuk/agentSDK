@@ -214,10 +214,10 @@ func TestBootstrapWiresSubagentMaxDepth(t *testing.T) {
 		},
 	})
 
-	task, ok := engine.Tools.Get(skill.TOOL_NAME)
+	task, ok := engine.Tools.Get(builtin.NAME_TASK)
 	require.True(t, ok)
 	result, err := task.Call(
-		skill.WithDepth(context.Background(), 1),
+		builtin.WithTaskDepth(context.Background(), 1),
 		json.RawMessage(`{"agent":"reviewer","prompt":"check it"}`),
 	)
 	require.NoError(t, err)
@@ -229,13 +229,13 @@ func TestBootstrapRegistersLoadSkill(t *testing.T) {
 	withSkill := t.TempDir()
 	require.NoError(t, os.MkdirAll(filepath.Join(withSkill, "demo"), 0o750))
 	require.NoError(t, os.WriteFile(filepath.Join(withSkill, "demo", "SKILL.md"), []byte("follow me"), 0o600))
-	custom := &fakeTool{name: skill.LOAD_TOOL_NAME}
+	custom := &fakeTool{name: builtin.NAME_LOAD_SKILL}
 
 	t.Run("without any other tool", func(t *testing.T) {
 		engine, _, _ := bootstrap(t, agent.Config{
 			Name: "x", Tier: spec.TIER_BASIC, Skills: &spec.Skills{Dirs: []string{withSkill}},
 		})
-		load, ok := engine.Tools.Get(skill.LOAD_TOOL_NAME)
+		load, ok := engine.Tools.Get(builtin.NAME_LOAD_SKILL)
 		require.True(t, ok)
 		res, err := load.Call(context.Background(), json.RawMessage(`{"name":"demo"}`))
 		require.NoError(t, err)
@@ -251,7 +251,7 @@ func TestBootstrapRegistersLoadSkill(t *testing.T) {
 		engine, _, _ := bootstrap(t, agent.Config{
 			Name: "x", Tier: spec.TIER_BASIC, Skills: &spec.Skills{Dirs: []string{withSkill}},
 		}, agent.WithTools(custom))
-		load, ok := engine.Tools.Get(skill.LOAD_TOOL_NAME)
+		load, ok := engine.Tools.Get(builtin.NAME_LOAD_SKILL)
 		require.True(t, ok)
 		assert.Equal(t, custom.Spec(), load.Spec())
 	})
@@ -266,7 +266,7 @@ func TestBootstrapRegistersCallSkill(t *testing.T) {
 	cfg := agent.Config{Name: "x", Tier: spec.TIER_STANDARD, Skills: &spec.Skills{Dirs: []string{dir}}}
 
 	engine, _, _ := bootstrap(t, cfg)
-	_, ok := engine.Tools.Get(skill.CALL_TOOL_NAME)
+	_, ok := engine.Tools.Get(builtin.NAME_CALL_SKILL)
 	require.False(t, ok, "no skill bundles a script")
 
 	marker := filepath.Join(dir, "ran")
@@ -275,7 +275,7 @@ func TestBootstrapRegistersCallSkill(t *testing.T) {
 	engine, state, _ := bootstrap(t, cfg)
 	model := testutil.NewScriptedProvider()
 	model.Enqueue(core.ModelResult{StopReason: "tool_use", ToolCalls: []core.ToolCall{{
-		ID: "c1", Name: skill.CALL_TOOL_NAME, Args: map[string]any{"name": "demo", "input": ""},
+		ID: "c1", Name: builtin.NAME_CALL_SKILL, Args: map[string]any{"name": "demo", "input": ""},
 	}}})
 	engine.Model = model
 
@@ -298,7 +298,7 @@ func TestSecureWithoutSafetyRunsTools(t *testing.T) {
 		Middleware: &spec.Middleware{Preset: spec.MIDDLEWARE_SECURE},
 	})
 	require.Nil(t, engine.Approval)
-	call := core.ToolCall{ID: "c1", Name: skill.LOAD_TOOL_NAME, Args: map[string]any{"name": "demo"}}
+	call := core.ToolCall{ID: "c1", Name: builtin.NAME_LOAD_SKILL, Args: map[string]any{"name": "demo"}}
 	model := testutil.NewScriptedProvider()
 	model.Enqueue(
 		core.ModelResult{ToolCalls: []core.ToolCall{call}, StopReason: "tool_use"},
