@@ -153,6 +153,33 @@ func (r *Registry) Body(name string) (string, error) {
 	return strings.TrimSpace(body), nil
 }
 
+// Script returns the path of the script bundled with a skill.
+func (r *Registry) Script(name string) (string, error) {
+	s, ok := r.skills[name]
+	if !ok {
+		return "", fmt.Errorf("skill not found: %s", name)
+	}
+	path := filepath.Join(filepath.Dir(s.Path), SCRIPT_NAME)
+	if info, err := os.Stat(path); err != nil || !info.Mode().IsRegular() {
+		return "", fmt.Errorf("skill %s has no %s", name, SCRIPT_NAME)
+	}
+	return path, nil
+}
+
+// HasScripts reports whether any skill bundles a script.
+func (r *Registry) HasScripts() bool { return len(r.scripted()) > 0 }
+
+// scripted lists the names of skills that bundle a script, sorted.
+func (r *Registry) scripted() []string {
+	var out []string
+	for _, s := range r.Skills() {
+		if _, err := r.Script(s.Name); err == nil {
+			out = append(out, s.Name)
+		}
+	}
+	return out
+}
+
 // SystemPrompt renders the progressive-disclosure skill listing for the
 // system prompt — names and descriptions only.
 func (r *Registry) SystemPrompt() string {
@@ -161,7 +188,7 @@ func (r *Registry) SystemPrompt() string {
 		return ""
 	}
 	var sb strings.Builder
-	sb.WriteString("Available skills (load a body only when the task matches):\n")
+	sb.WriteString("Available skills (call load_skill only when the task matches):\n")
 	for _, s := range skills {
 		fmt.Fprintf(&sb, "- %s: %s\n", s.Name, s.Description)
 	}

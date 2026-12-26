@@ -225,6 +225,94 @@ func TestBootstrapWiresSubagentMaxDepth(t *testing.T) {
 	assert.Contains(t, result.Error, "depth limit reached (1)")
 }
 
+func TestBootstrapRegistersLoadSkill(t *testing.T) {
+	withSkill := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(withSkill, "demo"), 0o750))
+	require.NoError(t, os.WriteFile(filepath.Join(withSkill, "demo", "SKILL.md"), []byte("follow me"), 0o600))
+	custom := &fakeTool{name: skill.LOAD_TOOL_NAME}
+
+	t.Run("without any other tool", func(t *testing.T) {
+		engine, _, _ := bootstrap(t, agent.Config{
+			Name: "x", Tier: spec.TIER_BASIC, Skills: &spec.Skills{Dirs: []string{withSkill}},
+		})
+		load, ok := engine.Tools.Get(skill.LOAD_TOOL_NAME)
+		require.True(t, ok)
+		res, err := load.Call(context.Background(), json.RawMessage(`{"name":"demo"}`))
+		require.NoError(t, err)
+		assert.Equal(t, "follow me", res.Output)
+	})
+	t.Run("not registered when no skill is found", func(t *testing.T) {
+		engine, _, _ := bootstrap(t, agent.Config{
+			Name: "x", Tier: spec.TIER_BASIC, Skills: &spec.Skills{Dirs: []string{t.TempDir()}},
+		})
+		assert.Nil(t, engine.Tools)
+	})
+	t.Run("injected tool wins", func(t *testing.T) {
+		engine, _, _ := bootstrap(t, agent.Config{
+			Name: "x", Tier: spec.TIER_BASIC, Skills: &spec.Skills{Dirs: []string{withSkill}},
+		}, agent.WithTools(custom))
+		load, ok := engine.Tools.Get(skill.LOAD_TOOL_NAME)
+		require.True(t, ok)
+		assert.Equal(t, custom.Spec(), load.Spec())
+	})
+}
+
+// call_skill executes code, so it appears only with a script and an
+// approval gate pauses it at the default autonomy.
+func TestBootstrapRegistersCallSkill(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, "demo"), 0o750))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "demo", "SKILL.md"), []byte("follow me"), 0o600))
+	cfg := agent.Config{Name: "x", Tier: spec.TIER_STANDARD, Skills: &spec.Skills{Dirs: []string{dir}}}
+
+	engine, _, _ := bootstrap(t, cfg)
+	_, ok := engine.Tools.Get(skill.CALL_TOOL_NAME)
+	require.False(t, ok, "no skill bundles a script")
+
+	marker := filepath.Join(dir, "ran")
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "demo", skill.SCRIPT_NAME),
+		[]byte("#!/bin/sh\ntouch '"+marker+"'\n"), 0o700))
+	engine, state, _ := bootstrap(t, cfg)
+	model := testutil.NewScriptedProvider()
+	model.Enqueue(core.ModelResult{StopReason: "tool_use", ToolCalls: []core.ToolCall{{
+		ID: "c1", Name: skill.CALL_TOOL_NAME, Args: map[string]any{"name": "demo", "input": ""},
+	}}})
+	engine.Model = model
+
+	final, err := engine.Run(context.Background(), state)
+
+	require.NoError(t, err)
+	assert.Equal(t, core.RUN_STATUS_PAUSED_APPROVAL, final.Status)
+	assert.NoFileExists(t, marker)
+}
+
+// Secure without a safety block has no permission engine: the approval gate
+// must stay off rather than dispatch through a typed nil.
+func TestSecureWithoutSafetyRunsTools(t *testing.T) {
+	withSkill := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(withSkill, "demo"), 0o750))
+	require.NoError(t, os.WriteFile(filepath.Join(withSkill, "demo", "SKILL.md"), []byte("follow me"), 0o600))
+	engine, state, _ := bootstrap(t, agent.Config{
+		Name: "x", Tier: spec.TIER_BASIC,
+		Skills:     &spec.Skills{Dirs: []string{withSkill}},
+		Middleware: &spec.Middleware{Preset: spec.MIDDLEWARE_SECURE},
+	})
+	require.Nil(t, engine.Approval)
+	call := core.ToolCall{ID: "c1", Name: skill.LOAD_TOOL_NAME, Args: map[string]any{"name": "demo"}}
+	model := testutil.NewScriptedProvider()
+	model.Enqueue(
+		core.ModelResult{ToolCalls: []core.ToolCall{call}, StopReason: "tool_use"},
+		core.ModelResult{Text: "done", StopReason: "end_turn"},
+	)
+	engine.Model = model
+
+	final, err := engine.Run(context.Background(), state)
+
+	require.NoError(t, err)
+	assert.Equal(t, core.RUN_STATUS_COMPLETED, final.Status)
+	assert.Equal(t, "done", agent.LastAssistantText(final))
+}
+
 func TestBootstrapMergesContextFilesIntoOneSystemMessage(t *testing.T) {
 	dir := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "AGENTS.md"), []byte("PROJECT_RULES"), 0o600))

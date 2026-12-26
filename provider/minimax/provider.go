@@ -289,11 +289,7 @@ func toRequestBody(req core.ModelRequest, model string, options core.ModelOption
 func fromResponse(r Response) core.ModelResult {
 	out := core.ModelResult{
 		StopReason: r.StopReason,
-		Usage: core.TokenUsage{
-			InputTokens:  r.Usage.InputTokens,
-			OutputTokens: r.Usage.OutputTokens,
-			TotalTokens:  r.Usage.InputTokens + r.Usage.OutputTokens,
-		},
+		Usage:      r.Usage.tokenUsage(),
 	}
 	for _, block := range r.Content {
 		switch block.Type {

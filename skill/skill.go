@@ -7,6 +7,7 @@
 // <project>/.agentsdk/skills):
 //
 //	<dir>/<name>/SKILL.md      # skill: frontmatter (name, description, allowed-tools) + body
+//	<dir>/<name>/run.sh        # optional script, run by call_skill
 //	<dir>/commands/<name>.md   # slash command: body with $ARGUMENTS placeholder
 //	<dir>/<name>.md            # subagent: frontmatter (name, description, provider, model, tools) + body prompt
 //
@@ -18,6 +19,8 @@
 //	skill.go     — package doc, Skill summary type, RenderTemplate helper
 //	command.go   — Command summary type, ARGUMENTS_PLACEHOLDER, Registry.ExpandCommand
 //	registry.go  — Registry, NewRegistry, Discover{Skills,Commands,Subagents}, listings, Body, SystemPrompt
+//	caller.go    — Caller (core.Tool "call_skill"), runs a skill's run.sh
+//	loader.go    — Loader (core.Tool "load_skill")
 //	subagent.go  — SubAgent, ParseDef, Spawner (core.Tool "task"), Depth/WithDepth
 package skill
 

@@ -393,3 +393,23 @@ func TestStreamAgainstFakeServer(t *testing.T) {
 	assert.Equal(t, "inspect", thinking)
 	assert.Equal(t, "sig", signature)
 }
+
+func TestGenerateCountsCachedInput(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"content":[{"type":"text","text":"hi"}],"usage":{"input_tokens":8,"output_tokens":3,"cache_read_input_tokens":128,"cache_creation_input_tokens":16}}`))
+	}))
+	t.Cleanup(srv.Close)
+	p, err := minimax.New(minimaxConfig(srv.URL, "sk-test"))
+	require.NoError(t, err)
+
+	mr, err := p.Generate(context.Background(), core.ModelRequest{
+		Messages: []core.Message{{Role: core.ROLE_USER, Parts: []core.Part{{Kind: core.PART_KIND_PLAIN_TEXT, Text: "hi"}}}},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, core.TokenUsage{
+		InputTokens:          152,
+		OutputTokens:         3,
+		InputCacheReadTokens: 128,
+		TotalTokens:          155,
+	}, mr.Usage)
+}

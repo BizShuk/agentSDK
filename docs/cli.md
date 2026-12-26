@@ -80,6 +80,7 @@ go run . --provider anthropic -p "..."   # 改讀 ANTHROPIC_API_KEY
 | `logdoctor-agent` | 單一 `watch` command | 比較用的精簡 `agent.OnceStream` 路徑 |
 | `file-agent`、`greet-agent` | 內建工具展示 | Anthropic-compatible adapter + `preset.Secure` |
 | `skeleton-agent` | `wizard --print-go` 樣板 | 單檔；`stdinAgent` 把 stdin 塞進 Bootstrap 回傳的 opening state，對比 shape 見該目錄 README |
+| `skill-agent` | skill 載入與執行流程 | 固定 MiniMax；在 `sample/skill-agent` 內 `go run . [prompt]`；流程 log（含完整 prompt 與 tool 內容）走 stderr、答案走 stdout |
 | `demo-*` | 單一 SDK 元件展示 | memory / middleware / strategy |
 
 agent samples 皆將 Markdown 寫 stdout、`core.StreamEvent` JSONL 寫 stderr：

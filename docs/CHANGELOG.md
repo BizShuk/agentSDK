@@ -7,6 +7,18 @@
 日期優先沿用來源文字；來源未標日期時，採該項目首次出現於 Git history 的日期。
 本檔記錄歷史事實，識別符可能已在後續重構中改名或移除。
 
+## 2026-12-24
+
+### `load_skill` / `call_skill` 內建與 MiniMax cache 用量
+
+- `Skills` 啟用且找到 skill 時自動提供 `load_skill` tool，model 可依索引載入 SKILL.md 全文。
+- 任一 skill 附 `run.sh` 時自動提供 `call_skill` tool，以 stdin 傳入內容並回傳輸出；risk 為
+  high，與 `Bash` 相同。
+- 修正 `middleware.preset: secure` 未搭配 `safety` 時，第一次呼叫 tool 就 panic。
+- MiniMax chat 與 stream 的 `InputTokens` 計入 cache read / cache creation，並回報
+  `InputCacheReadTokens`；先前只算未命中 cache 的部分。
+- 新增 `sample/skill-agent`，示範 skill 載入與 script 執行流程。
+
 ## 2026-12-17
 
 ### Decision model capability（Gemini Decision 2 / TypeSafe Jev / Laya）

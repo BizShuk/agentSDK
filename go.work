@@ -15,4 +15,5 @@ use (
 	./sample/log-agent-v2
 	./sample/logdoctor-agent
 	./sample/skeleton-agent
+	./sample/skill-agent
 )

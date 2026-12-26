@@ -41,7 +41,7 @@ func ReActStep() core.Decide {
 }
 
 // Bootstrap assembles the configured pipeline and opening state. Ordering
-// matters: tools may need the provider, prompts may need skills, and one
+// matters: tools may need the provider and skills, and one
 // permission engine must feed both middleware and Engine.Approval.
 func (a *Agent) Bootstrap(ctx context.Context, ac *Host) (*Engine, core.State, error) {
 	if ac == nil {
@@ -60,7 +60,11 @@ func (a *Agent) Bootstrap(ctx context.Context, ac *Host) (*Engine, core.State, e
 	}
 
 	// --- stage 2: tools ---
-	tools, err := a.buildTools(cwd, userDir, prov)
+	skills, err := discoverSkills(a.cfg, userDir, cwd)
+	if err != nil {
+		return nil, core.State{}, err
+	}
+	tools, err := a.buildTools(cwd, userDir, prov, skills)
 	if err != nil {
 		return nil, core.State{}, err
 	}
@@ -72,10 +76,6 @@ func (a *Agent) Bootstrap(ctx context.Context, ac *Host) (*Engine, core.State, e
 	}
 
 	// --- stage 4: prompt ---
-	skills, err := discoverSkills(a.cfg, userDir, cwd)
-	if err != nil {
-		return nil, core.State{}, err
-	}
 	sources, err := BuildSources(a.cfg, skills, userDir)
 	if err != nil {
 		return nil, core.State{}, err
@@ -135,10 +135,11 @@ func (a *Agent) Bootstrap(ctx context.Context, ac *Host) (*Engine, core.State, e
 
 // --- stage 2 ---
 
-// buildTools registers built-ins, injected tools, then subagents. It returns
-// nil when no tools are configured.
-func (a *Agent) buildTools(cwd, userDir string, prov core.Provider) (core.ToolRegistry, error) {
-	if a.cfg.Tools == nil && a.cfg.Subagents == nil && len(a.deps.tools) == 0 && len(a.deps.toolRegistrars) == 0 {
+// buildTools registers built-ins, skill tools, injected tools, then subagents.
+// It returns nil when no tools are configured.
+func (a *Agent) buildTools(cwd, userDir string, prov core.Provider, skills *skill.Registry) (core.ToolRegistry, error) {
+	hasSkills := skills != nil && len(skills.Skills()) > 0
+	if a.cfg.Tools == nil && a.cfg.Subagents == nil && !hasSkills && len(a.deps.tools) == 0 && len(a.deps.toolRegistrars) == 0 {
 		return nil, nil
 	}
 	reg := tool.NewRegistry()
@@ -156,6 +157,12 @@ func (a *Agent) buildTools(cwd, userDir string, prov core.Provider) (core.ToolRe
 		}
 	}
 
+	if hasSkills {
+		reg.Register(skill.NewLoader(skills))
+		if skills.HasScripts() {
+			reg.Register(skill.NewCaller(skills))
+		}
+	}
 	for _, t := range a.deps.tools {
 		reg.Register(t)
 	}
@@ -303,7 +310,7 @@ func (a *Agent) buildSafety() (*permission.Engine, tool.Sandbox) {
 }
 
 // buildMiddleware resolves the configured ordered preset.
-func (a *Agent) buildMiddleware(sandbox tool.Sandbox, perm core.ApprovalPolicy) middleware.Middleware {
+func (a *Agent) buildMiddleware(sandbox tool.Sandbox, perm *permission.Engine) middleware.Middleware {
 	if a.cfg.Middleware == nil {
 		return nil
 	}

@@ -1,6 +1,10 @@
 package minimax
 
-import "encoding/json"
+import (
+	"encoding/json"
+
+	"github.com/bizshuk/agentsdk/core"
+)
 
 // Wire-format types for the Anthropic-Messages-compatible API exposed by
 // minimax at https://api.minimax.io/anthropic/v1/messages. The shape is
@@ -96,10 +100,42 @@ type ToolUnionParam struct {
 	InputSchema json.RawMessage `json:"input_schema,omitempty"`
 }
 
-// Usage is the token accounting minimax returns.
+// Usage is the token accounting minimax returns. InputTokens excludes the
+// two cache counts.
 type Usage struct {
-	InputTokens  int `json:"input_tokens"`
-	OutputTokens int `json:"output_tokens"`
+	InputTokens              int `json:"input_tokens"`
+	OutputTokens             int `json:"output_tokens"`
+	CacheCreationInputTokens int `json:"cache_creation_input_tokens"`
+	CacheReadInputTokens     int `json:"cache_read_input_tokens"`
+}
+
+// merge overlays the non-zero counts of a later stream event.
+func (u Usage) merge(update Usage) Usage {
+	if update.InputTokens != 0 {
+		u.InputTokens = update.InputTokens
+	}
+	if update.OutputTokens != 0 {
+		u.OutputTokens = update.OutputTokens
+	}
+	if update.CacheCreationInputTokens != 0 {
+		u.CacheCreationInputTokens = update.CacheCreationInputTokens
+	}
+	if update.CacheReadInputTokens != 0 {
+		u.CacheReadInputTokens = update.CacheReadInputTokens
+	}
+	return u
+}
+
+// tokenUsage converts to the canonical form, whose InputTokens includes
+// cached input.
+func (u Usage) tokenUsage() core.TokenUsage {
+	input := u.InputTokens + u.CacheCreationInputTokens + u.CacheReadInputTokens
+	return core.TokenUsage{
+		InputTokens:          input,
+		OutputTokens:         u.OutputTokens,
+		InputCacheReadTokens: u.CacheReadInputTokens,
+		TotalTokens:          input + u.OutputTokens,
+	}
 }
 
 // ThinkingConfig switches reasoning on ("adaptive") or off ("disabled").
