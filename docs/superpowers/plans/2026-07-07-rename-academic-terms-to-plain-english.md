@@ -10,298 +10,298 @@
 
 ## Global Constraints
 
-| Rule | Value |
-|---|---|
-| Go version | 1.26+ |
-| Naming convention | MixedCaps for Go symbols (per project convention) |
-| Wire strings | Changed (per user decision) — see per-task "wire renames" |
-| Tests | Must stay green after every commit |
-| File modifications | `gofmt` clean, `go vet ./...` clean |
-| Commit cadence | One commit per task (or per sub-step if a task has more than 10 file edits) |
-| Backward compat | **Broken** — wire strings change. Migration shim in `FileStateStore.Load` (Task 2) preserves on-disk State from before the rename. |
-| Comments | Each renamed symbol gets a 1-2 line doc comment citing the academic source. Existing comments are preserved. |
-| Constants | Stay `SCREAMING_SNAKE_CASE` per project convention. |
-| Module paths | `github.com/bizshuk/agentsdk/...` — unchanged. |
+| Rule               | Value                                                                                                                              |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Go version         | 1.26+                                                                                                                              |
+| Naming convention  | MixedCaps for Go symbols (per project convention)                                                                                  |
+| Wire strings       | Changed (per user decision) — see per-task "wire renames"                                                                          |
+| Tests              | Must stay green after every commit                                                                                                 |
+| File modifications | `gofmt` clean, `go vet ./...` clean                                                                                                |
+| Commit cadence     | One commit per task (or per sub-step if a task has more than 10 file edits)                                                        |
+| Backward compat    | **Broken** — wire strings change. Migration shim in `FileStateStore.Load` (Task 2) preserves on-disk State from before the rename. |
+| Comments           | Each renamed symbol gets a 1-2 line doc comment citing the academic source. Existing comments are preserved.                       |
+| Constants          | Stay `SCREAMING_SNAKE_CASE` per project convention.                                                                                |
+| Module paths       | `github.com/bizshuk/agentsdk/...` — unchanged.                                                                                     |
 
 ## Naming Map (canonical reference)
 
-This table is the single source of truth. Every task references it; do not deviate. Citations are the *comment text* you add to the symbol.
+This table is the single source of truth. Every task references it; do not deviate. Citations are the _comment text_ you add to the symbol.
 
 ### `core/` package
 
-| Old | New | Citation comment |
-|---|---|---|
-| `Step` (type alias) | `Decide` | // Pure reducer: (State, Event) → (State, []Instruction). |
-| `NewStep` | `NewDecide` | // Dispatch by ReasoningStyle. |
-| `ThinkingPattern` (interface) | `DecisionRule` | // One reduce step in the agent loop. |
-| `ThinkingPattern.Decide(state)` | `DecisionRule.NextStep(state)` | (same comment) |
-| `ThinkingKind` | `ReasoningStyle` | |
-| `THINK_REACT` | `REASON_REACT` | // Yao et al. 2023, "ReAct: Synergizing Reasoning and Acting in Language Models". |
-| `THINK_PLANNER_EXECUTOR` | `REASON_PLAN_THEN_RUN` | // Wei et al. 2022, "Chain of Thought Prompting"; planner-executor dispatch. |
-| `THINK_EXECUTOR_CRITIC` | `REASON_DO_THEN_REVIEW` | // Welleck et al. 2023, "Self-Refine: Iterative Refinement with Self-Feedback". |
-| `THINK_COT_SINGLESHOT` | `REASON_ONE_SHOT` | // Wei et al. 2022, "Chain of Thought Prompting". |
-| `THINK_REFLEXION` | `REASON_LEARN_FROM_FAILURE` | // Shinn et al. 2023, "Reflexion: Language Agents with Verbal Reinforcement Learning". |
-| `THINK_ROUTER` | `REASON_PICK_AGENT` | // Multi-agent routing pattern. |
-| `Percept` | `Observation` | // In the LLM-agent literature, "percept" traces to the perceptron (Rosenblatt 1958); the agent-loop community settled on "observation" (ReAct, Reflexion, BabyAI). Kept the convention. |
-| `Input` | `Event` | // One event driving one Decide. |
-| `InputKind` | `EventKind` | |
-| `INPUT_KIND_PERCEPT` | `EVENT_OBSERVATION` | |
-| `INPUT_KIND_MODEL_RESULT` | `EVENT_MODEL_REPLY` | |
-| `INPUT_KIND_TOOL_RESULT` | `EVENT_TOOL_REPLY` | |
-| `INPUT_KIND_APPROVAL_DECISION` | `EVENT_HUMAN_DECISION` | |
-| `INPUT_KIND_RESUME` | `EVENT_RESUME` | (keep) |
-| `ModelChunk` | `ModelChunk` | (keep) |
-| `ToolUseChunk` | `ToolUseChunk` | (keep) |
-| `ToolResultChunk` | `ToolResultChunk` | (keep) |
-| `ModelResult` | `ModelResult` | (keep) |
-| `ModelRequest` | `ModelRequest` | (keep) |
-| `TokenUsage` | `TokenUsage` | (keep) |
-| `TokenUsage.Add` | `TokenUsage.Add` | (keep) |
-| `Chunk` | `Part` | // One fragment of a Message: text, audio, image, tool_use, tool_result. |
-| `ChunkKind` | `PartKind` | |
-| `CHUNK_KIND_TEXT` | `PART_KIND_PLAIN_TEXT` | |
-| `CHUNK_KIND_AUDIO` | `PART_KIND_AUDIO` | |
-| `CHUNK_KIND_IMAGE` | `PART_KIND_IMAGE` | |
-| `CHUNK_KIND_TOOL_USE` | `PART_KIND_TOOL_USE` | |
-| `CHUNK_KIND_TOOL_RESULT` | `PART_KIND_TOOL_RESULT` | |
-| `Message` | `Message` | (keep) |
-| `Message.AppendText` | (keep) | |
-| `Role` | `Role` | (keep) |
-| `ROLE_*` | (keep — wire) | |
-| `State` | `State` | (keep) |
-| `State.Clone` | (keep) | |
-| `Scratch` (field) | `WorkingMemory` | // Newell & Simon 1972, "Human Problem Solving": short-term working memory used by the current decision rule. Persists across iterations. |
-| `Budget` | `Budget` | (keep) |
-| `Budget.Exceeded` | (keep) | |
-| `Budget.now` | (keep — unexported helper) | |
-| `RunStatus` | `RunStatus` | (keep) |
-| `RUN_STATUS_*` | (keep — wire) | |
-| `AutonomyLevel` | `AutonomyLevel` | (keep) |
-| `AUTONOMY_*` | (keep — wire) | |
-| `RiskLevel` | `RiskLevel` | (keep) |
-| `RISK_LEVEL_*` | (keep — wire) | |
-| `Effect` | `Instruction` | // Plotkin & Power 2003, "Algebraic Operations and Generic Effects": the runtime computes a list of instructions, then dispatches each. The agent-loop term "effect" overlaps too much with provider "side effect"; rename to Instruction. |
-| `EffectKind` | `InstructionKind` | |
-| `EFFECT_CALL_MODEL` | `INSTRUCTION_CALL_MODEL` | (keep — same wire value) |
-| `EFFECT_CALL_TOOL` | `INSTRUCTION_CALL_TOOL` | (keep) |
-| `EFFECT_REQUEST_APPROVAL` | `INSTRUCTION_REQUEST_APPROVAL` | (keep) |
-| `EFFECT_NOTIFY` | `INSTRUCTION_NOTIFY` | (keep) |
-| `EFFECT_CHECKPOINT` | `INSTRUCTION_CHECKPOINT` | (keep) |
-| `EFFECT_EMIT` | `INSTRUCTION_EMIT` | (keep) |
-| `EFFECT_DONE` | `INSTRUCTION_DONE` | (keep) |
-| `CallModelEffect` | `CallModelInstruction` | |
-| `CallToolEffect` | `CallToolInstruction` | |
-| `RequestApprovalEffect` | `RequestApprovalInstruction` | |
-| `NotifyEffect` | `NotifyInstruction` | |
-| `CheckpointEffect` | `CheckpointInstruction` | |
-| `EmitEffect` | `EmitInstruction` | |
-| `PendingApproval` | `PendingApproval` | (keep) |
-| `ApprovalDecision` | `ApprovalDecision` | (keep) |
-| `APPROVAL_DECISION_*` | (keep — wire) | |
-| `ApprovalAction` | `ApprovalAction` | (keep) |
-| `APPROVAL_ACTION_*` | (keep — wire) | |
-| `ApprovalPolicy` | `ApprovalPolicy` | (keep) |
-| `ModelProvider` | `ModelProvider` | (keep) |
-| `StateStore` | `StateStore` | (keep) |
-| `WAL` | `WriteAheadLog` | // Database term: append-only log of events for crash recovery. |
-| `ToolRegistry` | `ToolRegistry` | (keep) |
-| `Tool` | `Tool` | (keep) |
-| `Notifier` | `Notifier` | (keep) |
-| `Source` (the small interface stub in input.go) | `ObservationSource` | // Mirrors perception.Source. Kept here so core doesn't import perception. |
-| `ToolSchema` | `ToolSpec` | // What the LLM sees: name, description, parameter schema, risk. |
-| `JSONSchema` | `JSONSchema` | (keep — spec term) |
-| `Source` (alias) | `ObservationSource` | |
+| Old                                             | New                            | Citation comment                                                                                                                                                                                                                           |
+| ----------------------------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Step` (type alias)                             | `Decide`                       | // Pure reducer: (State, Event) → (State, []Instruction).                                                                                                                                                                                  |
+| `NewStep`                                       | `NewDecide`                    | // Dispatch by ReasoningStyle.                                                                                                                                                                                                             |
+| `ThinkingPattern` (interface)                   | `DecisionRule`                 | // One reduce step in the agent loop.                                                                                                                                                                                                      |
+| `ThinkingPattern.Decide(state)`                 | `DecisionRule.NextStep(state)` | (same comment)                                                                                                                                                                                                                             |
+| `ThinkingKind`                                  | `ReasoningStyle`               |                                                                                                                                                                                                                                            |
+| `THINK_REACT`                                   | `REASON_REACT`                 | // Yao et al. 2023, "ReAct: Synergizing Reasoning and Acting in Language Models".                                                                                                                                                          |
+| `THINK_PLANNER_EXECUTOR`                        | `REASON_PLAN_THEN_RUN`         | // Wei et al. 2022, "Chain of Thought Prompting"; planner-executor dispatch.                                                                                                                                                               |
+| `THINK_EXECUTOR_CRITIC`                         | `REASON_DO_THEN_REVIEW`        | // Welleck et al. 2023, "Self-Refine: Iterative Refinement with Self-Feedback".                                                                                                                                                            |
+| `THINK_COT_SINGLESHOT`                          | `REASON_ONE_SHOT`              | // Wei et al. 2022, "Chain of Thought Prompting".                                                                                                                                                                                          |
+| `THINK_REFLEXION`                               | `REASON_LEARN_FROM_FAILURE`    | // Shinn et al. 2023, "Reflexion: Language Agents with Verbal Reinforcement Learning".                                                                                                                                                     |
+| `THINK_ROUTER`                                  | `REASON_PICK_AGENT`            | // Multi-agent routing pattern.                                                                                                                                                                                                            |
+| `Percept`                                       | `Observation`                  | // In the LLM-agent literature, "percept" traces to the perceptron (Rosenblatt 1958); the agent-loop community settled on "observation" (ReAct, Reflexion, BabyAI). Kept the convention.                                                   |
+| `Input`                                         | `Event`                        | // One event driving one Decide.                                                                                                                                                                                                           |
+| `InputKind`                                     | `EventKind`                    |                                                                                                                                                                                                                                            |
+| `INPUT_KIND_PERCEPT`                            | `EVENT_OBSERVATION`            |                                                                                                                                                                                                                                            |
+| `INPUT_KIND_MODEL_RESULT`                       | `EVENT_MODEL_REPLY`            |                                                                                                                                                                                                                                            |
+| `INPUT_KIND_TOOL_RESULT`                        | `EVENT_TOOL_REPLY`             |                                                                                                                                                                                                                                            |
+| `INPUT_KIND_APPROVAL_DECISION`                  | `EVENT_HUMAN_DECISION`         |                                                                                                                                                                                                                                            |
+| `INPUT_KIND_RESUME`                             | `EVENT_RESUME`                 | (keep)                                                                                                                                                                                                                                     |
+| `ModelChunk`                                    | `ModelChunk`                   | (keep)                                                                                                                                                                                                                                     |
+| `ToolUseChunk`                                  | `ToolUseChunk`                 | (keep)                                                                                                                                                                                                                                     |
+| `ToolResultChunk`                               | `ToolResultChunk`              | (keep)                                                                                                                                                                                                                                     |
+| `ModelResult`                                   | `ModelResult`                  | (keep)                                                                                                                                                                                                                                     |
+| `ModelRequest`                                  | `ModelRequest`                 | (keep)                                                                                                                                                                                                                                     |
+| `TokenUsage`                                    | `TokenUsage`                   | (keep)                                                                                                                                                                                                                                     |
+| `TokenUsage.Add`                                | `TokenUsage.Add`               | (keep)                                                                                                                                                                                                                                     |
+| `Chunk`                                         | `Part`                         | // One fragment of a Message: text, audio, image, tool_use, tool_result.                                                                                                                                                                   |
+| `ChunkKind`                                     | `PartKind`                     |                                                                                                                                                                                                                                            |
+| `CHUNK_KIND_TEXT`                               | `PART_KIND_PLAIN_TEXT`         |                                                                                                                                                                                                                                            |
+| `CHUNK_KIND_AUDIO`                              | `PART_KIND_AUDIO`              |                                                                                                                                                                                                                                            |
+| `CHUNK_KIND_IMAGE`                              | `PART_KIND_IMAGE`              |                                                                                                                                                                                                                                            |
+| `CHUNK_KIND_TOOL_USE`                           | `PART_KIND_TOOL_USE`           |                                                                                                                                                                                                                                            |
+| `CHUNK_KIND_TOOL_RESULT`                        | `PART_KIND_TOOL_RESULT`        |                                                                                                                                                                                                                                            |
+| `Message`                                       | `Message`                      | (keep)                                                                                                                                                                                                                                     |
+| `Message.AppendText`                            | (keep)                         |                                                                                                                                                                                                                                            |
+| `Role`                                          | `Role`                         | (keep)                                                                                                                                                                                                                                     |
+| `ROLE_*`                                        | (keep — wire)                  |                                                                                                                                                                                                                                            |
+| `State`                                         | `State`                        | (keep)                                                                                                                                                                                                                                     |
+| `State.Clone`                                   | (keep)                         |                                                                                                                                                                                                                                            |
+| `Scratch` (field)                               | `WorkingMemory`                | // Newell & Simon 1972, "Human Problem Solving": short-term working memory used by the current decision rule. Persists across iterations.                                                                                                  |
+| `Budget`                                        | `Budget`                       | (keep)                                                                                                                                                                                                                                     |
+| `Budget.Exceeded`                               | (keep)                         |                                                                                                                                                                                                                                            |
+| `Budget.now`                                    | (keep — unexported helper)     |                                                                                                                                                                                                                                            |
+| `RunStatus`                                     | `RunStatus`                    | (keep)                                                                                                                                                                                                                                     |
+| `RUN_STATUS_*`                                  | (keep — wire)                  |                                                                                                                                                                                                                                            |
+| `AutonomyLevel`                                 | `AutonomyLevel`                | (keep)                                                                                                                                                                                                                                     |
+| `AUTONOMY_*`                                    | (keep — wire)                  |                                                                                                                                                                                                                                            |
+| `RiskLevel`                                     | `RiskLevel`                    | (keep)                                                                                                                                                                                                                                     |
+| `RISK_LEVEL_*`                                  | (keep — wire)                  |                                                                                                                                                                                                                                            |
+| `Effect`                                        | `Instruction`                  | // Plotkin & Power 2003, "Algebraic Operations and Generic Effects": the runtime computes a list of instructions, then dispatches each. The agent-loop term "effect" overlaps too much with provider "side effect"; rename to Instruction. |
+| `EffectKind`                                    | `InstructionKind`              |                                                                                                                                                                                                                                            |
+| `EFFECT_CALL_MODEL`                             | `INSTRUCTION_CALL_MODEL`       | (keep — same wire value)                                                                                                                                                                                                                   |
+| `EFFECT_CALL_TOOL`                              | `INSTRUCTION_CALL_TOOL`        | (keep)                                                                                                                                                                                                                                     |
+| `EFFECT_REQUEST_APPROVAL`                       | `INSTRUCTION_REQUEST_APPROVAL` | (keep)                                                                                                                                                                                                                                     |
+| `EFFECT_NOTIFY`                                 | `INSTRUCTION_NOTIFY`           | (keep)                                                                                                                                                                                                                                     |
+| `EFFECT_CHECKPOINT`                             | `INSTRUCTION_CHECKPOINT`       | (keep)                                                                                                                                                                                                                                     |
+| `EFFECT_EMIT`                                   | `INSTRUCTION_EMIT`             | (keep)                                                                                                                                                                                                                                     |
+| `EFFECT_DONE`                                   | `INSTRUCTION_DONE`             | (keep)                                                                                                                                                                                                                                     |
+| `CallModelEffect`                               | `CallModelInstruction`         |                                                                                                                                                                                                                                            |
+| `CallToolEffect`                                | `CallToolInstruction`          |                                                                                                                                                                                                                                            |
+| `RequestApprovalEffect`                         | `RequestApprovalInstruction`   |                                                                                                                                                                                                                                            |
+| `NotifyEffect`                                  | `NotifyInstruction`            |                                                                                                                                                                                                                                            |
+| `CheckpointEffect`                              | `CheckpointInstruction`        |                                                                                                                                                                                                                                            |
+| `EmitEffect`                                    | `EmitInstruction`              |                                                                                                                                                                                                                                            |
+| `PendingApproval`                               | `PendingApproval`              | (keep)                                                                                                                                                                                                                                     |
+| `ApprovalDecision`                              | `ApprovalDecision`             | (keep)                                                                                                                                                                                                                                     |
+| `APPROVAL_DECISION_*`                           | (keep — wire)                  |                                                                                                                                                                                                                                            |
+| `ApprovalAction`                                | `ApprovalAction`               | (keep)                                                                                                                                                                                                                                     |
+| `APPROVAL_ACTION_*`                             | (keep — wire)                  |                                                                                                                                                                                                                                            |
+| `ApprovalPolicy`                                | `ApprovalPolicy`               | (keep)                                                                                                                                                                                                                                     |
+| `ModelProvider`                                 | `ModelProvider`                | (keep)                                                                                                                                                                                                                                     |
+| `StateStore`                                    | `StateStore`                   | (keep)                                                                                                                                                                                                                                     |
+| `WAL`                                           | `WriteAheadLog`                | // Database term: append-only log of events for crash recovery.                                                                                                                                                                            |
+| `ToolRegistry`                                  | `ToolRegistry`                 | (keep)                                                                                                                                                                                                                                     |
+| `Tool`                                          | `Tool`                         | (keep)                                                                                                                                                                                                                                     |
+| `Notifier`                                      | `Notifier`                     | (keep)                                                                                                                                                                                                                                     |
+| `Source` (the small interface stub in input.go) | `ObservationSource`            | // Mirrors perception.Source. Kept here so core doesn't import perception.                                                                                                                                                                 |
+| `ToolSchema`                                    | `ToolSpec`                     | // What the LLM sees: name, description, parameter schema, risk.                                                                                                                                                                           |
+| `JSONSchema`                                    | `JSONSchema`                   | (keep — spec term)                                                                                                                                                                                                                         |
+| `Source` (alias)                                | `ObservationSource`            |                                                                                                                                                                                                                                            |
 
 ### Wire string changes (apply with symbol renames)
 
-| Old value | New value | Used in |
-|---|---|---|
-| `"percept"` (InputKind) | `"observation"` | `EventKind` JSON tag |
-| `"model_result"` | `"model_reply"` | same |
-| `"tool_result"` | `"tool_result"` (KEEP — wire format consistency with `part_kind`) | same |
-| `"approval_decision"` | `"human_decision"` | same |
-| `"text"` | `"plain_text"` | `PartKind` JSON tag |
-| `"react"` | `"think_then_act"` | `ReasoningStyle` JSON tag |
-| `"planner_executor"` | `"plan_then_run"` | same |
-| `"executor_critic"` | `"do_then_review"` | same |
-| `"cot_singleshot"` | `"one_shot"` | same |
-| `"reflexion"` | `"learn_from_failure"` | same |
-| `"router"` | `"choose_agent"` | same |
-| `"percept"` (cli) | `"observation"` | `cli.MessageType` |
-| `"approval_decision"` (cli) | `"human_decision"` | `cli.MessageType` |
-| `"tool_result"` (cli) | `"tool_result"` (KEEP) | same |
-| `"assistant"` / `"tool_call"` / `"checkpoint"` / `"result"` / `"error"` | (KEEP) | same |
+| Old value                                                               | New value                                                         | Used in                   |
+| ----------------------------------------------------------------------- | ----------------------------------------------------------------- | ------------------------- |
+| `"percept"` (InputKind)                                                 | `"observation"`                                                   | `EventKind` JSON tag      |
+| `"model_result"`                                                        | `"model_reply"`                                                   | same                      |
+| `"tool_result"`                                                         | `"tool_result"` (KEEP — wire format consistency with `part_kind`) | same                      |
+| `"approval_decision"`                                                   | `"human_decision"`                                                | same                      |
+| `"text"`                                                                | `"plain_text"`                                                    | `PartKind` JSON tag       |
+| `"react"`                                                               | `"think_then_act"`                                                | `ReasoningStyle` JSON tag |
+| `"planner_executor"`                                                    | `"plan_then_run"`                                                 | same                      |
+| `"executor_critic"`                                                     | `"do_then_review"`                                                | same                      |
+| `"cot_singleshot"`                                                      | `"one_shot"`                                                      | same                      |
+| `"reflexion"`                                                           | `"learn_from_failure"`                                            | same                      |
+| `"router"`                                                              | `"choose_agent"`                                                  | same                      |
+| `"percept"` (cli)                                                       | `"observation"`                                                   | `cli.MessageType`         |
+| `"approval_decision"` (cli)                                             | `"human_decision"`                                                | `cli.MessageType`         |
+| `"tool_result"` (cli)                                                   | `"tool_result"` (KEEP)                                            | same                      |
+| `"assistant"` / `"tool_call"` / `"checkpoint"` / `"result"` / `"error"` | (KEEP)                                                            | same                      |
 
 ### `planning/` package
 
-| Old | New | Citation |
-|---|---|---|
-| `ReAct` | `ThinkThenAct` | (Yao 2023) |
-| `NewReAct` | `NewThinkThenAct` | |
-| `REACT_PHASE` | `THINK_THEN_ACT_PHASE` | |
-| `REACT_LAST_CALL` | `THINK_THEN_ACT_PENDING_CALL` | |
-| `REACT_LAST_RESULT` | `THINK_THEN_ACT_LAST_RESULT` | |
-| `REACT_PHASE_THINK` | `THINK_THEN_ACT_REASON` | |
-| `REACT_PHASE_ACT` | `THINK_THEN_ACT_DISPATCH` | |
-| `REACT_PHASE_OBSERVE` | `THINK_THEN_ACT_REFLECT` | |
-| `SeedAct` | `SeedDispatch` | |
-| `PlannerExecutor` | `PlanThenRun` | |
-| `NewPlannerExecutor` | `NewPlanThenRun` | |
-| `PE_BLUEPRINT_STEPS` | `PLAN_THEN_RUN_BLUEPRINT` | |
-| `PE_STEP_INDEX` | `PLAN_THEN_RUN_STEP_INDEX` | |
-| `PE_PHASE` | `PLAN_THEN_RUN_PHASE` | |
-| `PE_PHASE_PLAN` | `PLAN_PHASE` | |
-| `PE_PHASE_EXEC` | `RUN_PHASE` | |
-| `PE_PHASE_DONE` | `DONE_PHASE` | |
-| `SeedBlueprint` | `SeedBlueprint` | (keep) |
-| `ExecutorCritic` | `RunThenReview` | |
-| `NewExecutorCritic` | `NewRunThenReview` | |
-| `EC_PHASE` | `RUN_THEN_REVIEW_PHASE` | |
-| `EC_CRITIQUE` | `RUN_THEN_REVIEW_NOTE` | |
-| `EC_ITER` | `RUN_THEN_REVIEW_ITERATION` | |
-| `EC_PHASE_EXEC` | `RUN_PHASE` | |
-| `EC_PHASE_CRIT` | `REVIEW_PHASE` | |
-| `EC_PHASE_DONE` | `DONE_PHASE` | |
-| `SeedCritiqueOK` | `SeedReviewPassed` | |
-| `SeedCritiqueReject` | `SeedReviewFailed` | |
-| `COTSingleshot` | `OneShotReasoning` | |
-| `NewCOTSingleshot` | `NewOneShotReasoning` | |
-| `Reflexion` | `LearnFromFailure` | |
-| `NewReflexion` | `NewLearnFromFailure` | |
-| `Router` | `ChooseAgent` | |
-| `NewRouter` | `NewChooseAgent` | |
-| `helpers.go` internal helpers (`scratchString` etc.) | (keep) | |
-| `hasOKPrefix` | `startsWithPassed` | |
-| `nowOrZero` | (keep) | |
-| `newID`/`formatUint` | (keep) | |
+| Old                                                  | New                           | Citation   |
+| ---------------------------------------------------- | ----------------------------- | ---------- |
+| `ReAct`                                              | `ThinkThenAct`                | (Yao 2023) |
+| `NewReAct`                                           | `NewThinkThenAct`             |            |
+| `REACT_PHASE`                                        | `THINK_THEN_ACT_PHASE`        |            |
+| `REACT_LAST_CALL`                                    | `THINK_THEN_ACT_PENDING_CALL` |            |
+| `REACT_LAST_RESULT`                                  | `THINK_THEN_ACT_LAST_RESULT`  |            |
+| `REACT_PHASE_THINK`                                  | `THINK_THEN_ACT_REASON`       |            |
+| `REACT_PHASE_ACT`                                    | `THINK_THEN_ACT_DISPATCH`     |            |
+| `REACT_PHASE_OBSERVE`                                | `THINK_THEN_ACT_REFLECT`      |            |
+| `SeedAct`                                            | `SeedDispatch`                |            |
+| `PlannerExecutor`                                    | `PlanThenRun`                 |            |
+| `NewPlannerExecutor`                                 | `NewPlanThenRun`              |            |
+| `PE_BLUEPRINT_STEPS`                                 | `PLAN_THEN_RUN_BLUEPRINT`     |            |
+| `PE_STEP_INDEX`                                      | `PLAN_THEN_RUN_STEP_INDEX`    |            |
+| `PE_PHASE`                                           | `PLAN_THEN_RUN_PHASE`         |            |
+| `PE_PHASE_PLAN`                                      | `PLAN_PHASE`                  |            |
+| `PE_PHASE_EXEC`                                      | `RUN_PHASE`                   |            |
+| `PE_PHASE_DONE`                                      | `DONE_PHASE`                  |            |
+| `SeedBlueprint`                                      | `SeedBlueprint`               | (keep)     |
+| `ExecutorCritic`                                     | `RunThenReview`               |            |
+| `NewExecutorCritic`                                  | `NewRunThenReview`            |            |
+| `EC_PHASE`                                           | `RUN_THEN_REVIEW_PHASE`       |            |
+| `EC_CRITIQUE`                                        | `RUN_THEN_REVIEW_NOTE`        |            |
+| `EC_ITER`                                            | `RUN_THEN_REVIEW_ITERATION`   |            |
+| `EC_PHASE_EXEC`                                      | `RUN_PHASE`                   |            |
+| `EC_PHASE_CRIT`                                      | `REVIEW_PHASE`                |            |
+| `EC_PHASE_DONE`                                      | `DONE_PHASE`                  |            |
+| `SeedCritiqueOK`                                     | `SeedReviewPassed`            |            |
+| `SeedCritiqueReject`                                 | `SeedReviewFailed`            |            |
+| `COTSingleshot`                                      | `OneShotReasoning`            |            |
+| `NewCOTSingleshot`                                   | `NewOneShotReasoning`         |            |
+| `Reflexion`                                          | `LearnFromFailure`            |            |
+| `NewReflexion`                                       | `NewLearnFromFailure`         |            |
+| `Router`                                             | `ChooseAgent`                 |            |
+| `NewRouter`                                          | `NewChooseAgent`              |            |
+| `helpers.go` internal helpers (`scratchString` etc.) | (keep)                        |            |
+| `hasOKPrefix`                                        | `startsWithPassed`            |            |
+| `nowOrZero`                                          | (keep)                        |            |
+| `newID`/`formatUint`                                 | (keep)                        |            |
 
 ### `action/` package
 
-| Old | New |
-|---|---|
-| `TypedTool` | (keep) |
-| `Registry` | (keep) |
-| `ToolSource` | (keep) |
-| `Sandbox` | (keep) |
-| `Verdict` | (keep) |
-| `VERDICT_*` | (keep) |
-| `Policy` | (keep) |
-| `DefaultPolicy` | (keep) |
-| `DefaultApprovalPolicy` | (keep) |
+| Old                                                                   | New    |
+| --------------------------------------------------------------------- | ------ |
+| `TypedTool`                                                           | (keep) |
+| `Registry`                                                            | (keep) |
+| `ToolSource`                                                          | (keep) |
+| `Sandbox`                                                             | (keep) |
+| `Verdict`                                                             | (keep) |
+| `VERDICT_*`                                                           | (keep) |
+| `Policy`                                                              | (keep) |
+| `DefaultPolicy`                                                       | (keep) |
+| `DefaultApprovalPolicy`                                               | (keep) |
 | `SchemaFor`/`SchemaJSON`/`SchemaForTool`/`ValidateArgs`/`SchemaError` | (keep) |
-| `marshalArgs` | (keep) |
+| `marshalArgs`                                                         | (keep) |
 
 ### `perception/` package
 
-| Old | New |
-|---|---|
-| `Source` | `ObservationSource` |
-| `Multi` | `FanIn` |
-| `Multi.Percepts` | `FanIn.Observations` |
-| `Multi.Sources` | (keep) |
-| `Multi.Name` | (keep) |
-| `NormalizeFunc` | `ToMessageFunc` |
-| `Normalizer` | `ToMessage` |
-| `Normalizer.Apply` | `ToMessage.Apply` |
+| Old                | New                  |
+| ------------------ | -------------------- |
+| `Source`           | `ObservationSource`  |
+| `Multi`            | `FanIn`              |
+| `Multi.Percepts`   | `FanIn.Observations` |
+| `Multi.Sources`    | (keep)               |
+| `Multi.Name`       | (keep)               |
+| `NormalizeFunc`    | `ToMessageFunc`      |
+| `Normalizer`       | `ToMessage`          |
+| `Normalizer.Apply` | `ToMessage.Apply`    |
 
 ### `memory/` package
 
-| Old | New |
-|---|---|
-| `Window` | (keep) |
-| `TokenCounter` | (keep) |
-| `CharHeuristicCounter` | (keep) |
-| `Compactor` | (keep) |
-| `HeadlineCompactor` | (keep) |
-| `checkpointer.Checkpointer` | `checkpoint.Recoverer` |
-| `checkpointer.New` | `checkpoint.NewRecoverer` |
-| `checkpointer.Checkpoint` | `checkpoint.Save` |
-| `checkpointer.Recover` | `checkpoint.Recover` (keep) |
-| `checkpointer.RecoverResult` | `checkpoint.RecoveredRun` |
-| `filestore.FileStateStore` | `filestore.JSONFileStateStore` |
+| Old                           | New                               |
+| ----------------------------- | --------------------------------- |
+| `Window`                      | (keep)                            |
+| `TokenCounter`                | (keep)                            |
+| `CharHeuristicCounter`        | (keep)                            |
+| `Compactor`                   | (keep)                            |
+| `HeadlineCompactor`           | (keep)                            |
+| `checkpointer.Checkpointer`   | `checkpoint.Recoverer`            |
+| `checkpointer.New`            | `checkpoint.NewRecoverer`         |
+| `checkpointer.Checkpoint`     | `checkpoint.Save`                 |
+| `checkpointer.Recover`        | `checkpoint.Recover` (keep)       |
+| `checkpointer.RecoverResult`  | `checkpoint.RecoveredRun`         |
+| `filestore.FileStateStore`    | `filestore.JSONFileStateStore`    |
 | `filestore.NewFileStateStore` | `filestore.NewJSONFileStateStore` |
-| `filestore.FileWAL` | `filestore.JSONLFileLog` |
-| `filestore.NewFileWAL` | `filestore.NewJSONLFileLog` |
-| `FileWAL.Append` | `JSONLFileLog.Append` |
-| `FileWAL.Replay` | `JSONLFileLog.Read` |
-| `FileWAL.Truncate` | `JSONLFileLog.TruncateFrom` |
+| `filestore.FileWAL`           | `filestore.JSONLFileLog`          |
+| `filestore.NewFileWAL`        | `filestore.NewJSONLFileLog`       |
+| `FileWAL.Append`              | `JSONLFileLog.Append`             |
+| `FileWAL.Replay`              | `JSONLFileLog.Read`               |
+| `FileWAL.Truncate`            | `JSONLFileLog.TruncateFrom`       |
 
 ### `runtime/` package
 
-| Old | New |
-|---|---|
-| `Loop` | `Engine` |
-| `Loop.Run` | `Engine.Run` |
-| `Loop.Resume` | `Engine.Resume` |
-| `Loop.SubmitApproval` | `Engine.SubmitHumanDecision` |
-| `Loop.RunWithInput` | `Engine.RunWithEvent` |
-| `Loop.dispatch` | `Engine.runInstruction` |
-| `Loop.runWithInput` | `Engine.runStep` |
-| `Loop.ensureChain` | `Engine.buildChain` |
-| `Loop.resolve` | `Engine.resolveChain` |
-| `Loop.chain` | `Engine.chain` |
-| `Loop.chainOnce` | `Engine.chainOnce` |
-| `Emitter` | `Emitter` (keep — function type) |
-| `NewLoop` | `NewEngine` |
-| `DefaultMiddleware` | (keep) |
-| `boolError` | `onceFlag` |
-| `IsBudgetExceeded` | (keep) |
+| Old                   | New                              |
+| --------------------- | -------------------------------- |
+| `Loop`                | `Engine`                         |
+| `Loop.Run`            | `Engine.Run`                     |
+| `Loop.Resume`         | `Engine.Resume`                  |
+| `Loop.SubmitApproval` | `Engine.SubmitHumanDecision`     |
+| `Loop.RunWithInput`   | `Engine.RunWithEvent`            |
+| `Loop.dispatch`       | `Engine.runInstruction`          |
+| `Loop.runWithInput`   | `Engine.runStep`                 |
+| `Loop.ensureChain`    | `Engine.buildChain`              |
+| `Loop.resolve`        | `Engine.resolveChain`            |
+| `Loop.chain`          | `Engine.chain`                   |
+| `Loop.chainOnce`      | `Engine.chainOnce`               |
+| `Emitter`             | `Emitter` (keep — function type) |
+| `NewLoop`             | `NewEngine`                      |
+| `DefaultMiddleware`   | (keep)                           |
+| `boolError`           | `onceFlag`                       |
+| `IsBudgetExceeded`    | (keep)                           |
 
 ### `middleware/` package
 
-| Old | New |
-|---|---|
-| `Middleware` / `Next` / `Dispatcher` / `Chain` / `Identity` | (keep) |
-| `harness.Retry`/`RetryConfig`/`RetryableError`/`IsRetryable`/`SimpleRetryable`/`TransientError`/`classifyByString`/`RetryClass*` | (keep) |
-| `harness.Budget` | (keep) |
-| `harness.BudgetExceededError` | (keep) |
-| `harness.Timeout`/`TimeoutConfig` | (keep) |
-| `loopguard.New`/`Config`/`State`/`DefaultVolatileKeys` | (keep) |
-| `loopguard.LOOPGUARD_STATE_KEY` | `loopguard.STATE_KEY` |
-| `security.ApprovalGate` | (keep) |
-| `security.Sandbox` | (keep) |
-| `security.Spotlight` | `security.MarkUntrusted` |
-| `security.SpotlightOpen` | `security.UNTRUSTED_OPEN` |
-| `security.SpotlightClose` | `security.UNTRUSTED_CLOSE` |
-| `security.SanitizedTag` | (keep) |
-| `security.Sanitizer` | `security.InjectionFilter` |
-| `security.DefaultSanitizer` | `security.DefaultInjectionFilter` |
-| `security.formatSanitized` | `security.formatSanitized` (keep) |
-| `security.Sanitizer.Middleware` | `security.InjectionFilter.Middleware` |
-| `security.Sanitizer.Inspect` | `security.InjectionFilter.Inspect` |
-| `security.outputToString` | (keep) |
-| `security.textSnippet` | (keep) |
-| `observability.Tracing`/`TracingConfig`/`TracerFromName` | (keep) |
-| `observability.spanName`/`spanAttributes` | (keep) |
+| Old                                                                                                                              | New                                   |
+| -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| `Middleware` / `Next` / `Dispatcher` / `Chain` / `Identity`                                                                      | (keep)                                |
+| `harness.Retry`/`RetryConfig`/`RetryableError`/`IsRetryable`/`SimpleRetryable`/`TransientError`/`classifyByString`/`RetryClass*` | (keep)                                |
+| `harness.Budget`                                                                                                                 | (keep)                                |
+| `harness.BudgetExceededError`                                                                                                    | (keep)                                |
+| `harness.Timeout`/`TimeoutConfig`                                                                                                | (keep)                                |
+| `loopguard.New`/`Config`/`State`/`DefaultVolatileKeys`                                                                           | (keep)                                |
+| `loopguard.LOOPGUARD_STATE_KEY`                                                                                                  | `loopguard.STATE_KEY`                 |
+| `security.ApprovalGate`                                                                                                          | (keep)                                |
+| `security.Sandbox`                                                                                                               | (keep)                                |
+| `security.Spotlight`                                                                                                             | `security.MarkUntrusted`              |
+| `security.SpotlightOpen`                                                                                                         | `security.UNTRUSTED_OPEN`             |
+| `security.SpotlightClose`                                                                                                        | `security.UNTRUSTED_CLOSE`            |
+| `security.SanitizedTag`                                                                                                          | (keep)                                |
+| `security.Sanitizer`                                                                                                             | `security.InjectionFilter`            |
+| `security.DefaultSanitizer`                                                                                                      | `security.DefaultInjectionFilter`     |
+| `security.formatSanitized`                                                                                                       | `security.formatSanitized` (keep)     |
+| `security.Sanitizer.Middleware`                                                                                                  | `security.InjectionFilter.Middleware` |
+| `security.Sanitizer.Inspect`                                                                                                     | `security.InjectionFilter.Inspect`    |
+| `security.outputToString`                                                                                                        | (keep)                                |
+| `security.textSnippet`                                                                                                           | (keep)                                |
+| `observability.Tracing`/`TracingConfig`/`TracerFromName`                                                                         | (keep)                                |
+| `observability.spanName`/`spanAttributes`                                                                                        | (keep)                                |
 
 ### `cli/` package
 
-| Old | New |
-|---|---|
-| `Codec`/`Envelope`/`MessageType`/`*Payload` types | (keep) |
-| `NewJSONLCodec`/`WriteError`/`WriteResult` | (keep) |
-| `Envelope.MarshalJSON` | (keep) |
-| `MSG_TYPE_PERCEPT` | `MSG_TYPE_OBSERVATION` |
-| `MSG_TYPE_APPROVAL_DECISION` | `MSG_TYPE_HUMAN_DECISION` |
+| Old                                               | New                       |
+| ------------------------------------------------- | ------------------------- |
+| `Codec`/`Envelope`/`MessageType`/`*Payload` types | (keep)                    |
+| `NewJSONLCodec`/`WriteError`/`WriteResult`        | (keep)                    |
+| `Envelope.MarshalJSON`                            | (keep)                    |
+| `MSG_TYPE_PERCEPT`                                | `MSG_TYPE_OBSERVATION`    |
+| `MSG_TYPE_APPROVAL_DECISION`                      | `MSG_TYPE_HUMAN_DECISION` |
 
 ### `internal/testutil/`
 
-| Old | New |
-|---|---|
-| `FakeProvider` | `ScriptedProvider` |
-| `NewFakeProvider` | `NewScriptedProvider` |
-| `FakeProvider.OnGenerate` | `ScriptedProvider.OnRequest` |
-| `FakeProvider.CallCount` | `ScriptedProvider.RequestCount` |
-| `FakeProvider.Enqueue*` | (keep) |
-| `CapturingNotifier` | `RecordingNotifier` |
-| `MemStore`/`MemWAL`/`ErrNotFound`/`ErrQueueEmpty` | (keep) |
+| Old                                               | New                             |
+| ------------------------------------------------- | ------------------------------- |
+| `FakeProvider`                                    | `ScriptedProvider`              |
+| `NewFakeProvider`                                 | `NewScriptedProvider`           |
+| `FakeProvider.OnGenerate`                         | `ScriptedProvider.OnRequest`    |
+| `FakeProvider.CallCount`                          | `ScriptedProvider.RequestCount` |
+| `FakeProvider.Enqueue*`                           | (keep)                          |
+| `CapturingNotifier`                               | `RecordingNotifier`             |
+| `MemStore`/`MemWAL`/`ErrNotFound`/`ErrQueueEmpty` | (keep)                          |
 
 ### `mcp/`
 
-| Old | New |
-|---|---|
-| `Client` | (keep) |
-| `NewClient` | (keep) |
+| Old                           | New    |
+| ----------------------------- | ------ |
+| `Client`                      | (keep) |
+| `NewClient`                   | (keep) |
 | `mcpToolToSchema`/`inferRisk` | (keep) |
 
 ### `provider/*`
@@ -310,27 +310,27 @@ All names already use plain English. Keep as-is. `WithViper`/`WithAPIKey`/`WithM
 
 ### `sample/logdoctor/`
 
-| Old | New |
-|---|---|
-| `core.LogFileListener` | (keep — clear) |
-| `core.Dedupe` | `core.BurstSuppressor` |
-| `core.NewDedupe` | `core.NewBurstSuppressor` |
-| `core.Dedupe.Inner` | `core.BurstSuppressor.Inner` |
-| `core.Dedupe.RuleID` | `core.BurstSuppressor.RuleID` |
-| `core.Dedupe.Cooldown` | `core.BurstSuppressor.Cooldown` |
-| `core.Dedupe.LastFingerprint` | `core.BurstSuppressor.LastSignature` |
-| `core.Dedupe.ShouldEmitForTest` | `core.BurstSuppressor.ShouldEmitForTest` |
-| `tool.NewReadLogTail`/`NewNotify` | (keep) |
-| `cmd.allowAllApproval` | `cmd.AllowAllPolicy` |
-| `cmd.writeEnvelope`/`payloadFor` | (keep) |
+| Old                               | New                                      |
+| --------------------------------- | ---------------------------------------- |
+| `core.LogFileListener`            | (keep — clear)                           |
+| `core.Dedupe`                     | `core.BurstSuppressor`                   |
+| `core.NewDedupe`                  | `core.NewBurstSuppressor`                |
+| `core.Dedupe.Inner`               | `core.BurstSuppressor.Inner`             |
+| `core.Dedupe.RuleID`              | `core.BurstSuppressor.RuleID`            |
+| `core.Dedupe.Cooldown`            | `core.BurstSuppressor.Cooldown`          |
+| `core.Dedupe.LastFingerprint`     | `core.BurstSuppressor.LastSignature`     |
+| `core.Dedupe.ShouldEmitForTest`   | `core.BurstSuppressor.ShouldEmitForTest` |
+| `tool.NewReadLogTail`/`NewNotify` | (keep)                                   |
+| `cmd.allowAllApproval`            | `cmd.AllowAllPolicy`                     |
+| `cmd.writeEnvelope`/`payloadFor`  | (keep)                                   |
 
 ### `sample/greet-agent/`
 
-| Old | New |
-|---|---|
-| `tool.NewGreet` | (keep) |
+| Old                              | New    |
+| -------------------------------- | ------ |
+| `tool.NewGreet`                  | (keep) |
 | `initFileLogger`/`parseLogLevel` | (keep) |
-| `writeEnvelope`/`payloadFor` | (keep) |
+| `writeEnvelope`/`payloadFor`     | (keep) |
 
 ---
 
@@ -361,6 +361,7 @@ Each task is a "rename wave" that updates one package + its test + every consume
 ### Task 1: `core/` package — symbols + wire strings + interface rewrites
 
 **Files:**
+
 - Modify: `core/state.go`, `core/state_test.go`
 - Modify: `core/input.go`
 - Modify: `core/effect.go`
@@ -374,6 +375,7 @@ Each task is a "rename wave" that updates one package + its test + every consume
 - Modify: `core/helpers_test.go`
 
 **Interfaces:**
+
 - Produces: `core.Decide`, `core.NewDecide`, `core.DecisionRule`, `core.NextStep`, `core.ReasoningStyle`, `core.REASON_*`, `core.Observation`, `core.Event`, `core.EventKind`, `core.EVENT_*`, `core.Part`, `core.PartKind`, `core.PART_KIND_*`, `core.WorkingMemory` (field on State), `core.Instruction`, `core.InstructionKind`, `core.INSTRUCTION_*`, `core.Call*Instruction`, `core.ToolSpec`, `core.WriteAheadLog`.
 
 - [ ] **Step 1: Write the failing wire-string test**
@@ -691,6 +693,7 @@ type JSONSchema struct {
 - [ ] **Step 8: Rename in `core/port.go`**
 
 Edit the file:
+
 - Rename interface `WAL` → `WriteAheadLog`
 - Rename `ToolSchema` → `ToolSpec` (already done in tool.go; update the field types here: `ToolRegistry.List() []ToolSpec`, `ModelRequest.Tools []ToolSpec`)
 
@@ -840,6 +843,7 @@ func (s State) Clone() State {
 
 Run: `grep -rln 'Percept\|Input\|Chunk\|Effect\|ThinkingKind\|ThinkingPattern\|Decide\|ReAct\|ToolSchema\|WAL' core/`
 For each file, mechanically rename:
+
 - `Percept` → `Observation`
 - `Percept` field on `Input` → `Observation` field on `Event`
 - `Input` → `Event`
@@ -899,9 +903,11 @@ git commit -m "refactor(core): rename Effect→Instruction, Percept→Observatio
 ### Task 2: Wire-string migration shim in `memory/filestore/`
 
 **Files:**
+
 - Modify: `memory/filestore/filestore.go`
 
 **Interfaces:**
+
 - Consumes: `core.State` (renamed fields with old JSON tags preserved).
 - Produces: `JSONFileStateStore` that translates old persisted state into new field names on load.
 
@@ -965,13 +971,14 @@ Expected: FAIL — old state has `chunks` not `parts`, `text` not `plain_text`, 
 - [ ] **Step 3: Rename `FileStateStore` and add migration shim**
 
 Replace `memory/filestore/filestore.go` with the renamed types plus a Load migration. Key changes:
+
 - `FileStateStore` → `JSONFileStateStore`; `NewFileStateStore` → `NewJSONFileStateStore`
 - `FileWAL` → `JSONLFileLog`; `NewFileWAL` → `NewJSONLFileLog`; `Append/Replay/Truncate` keep names but receiver type changes
 - In `Load`, after `json.Unmarshal`, walk the loaded State and translate the legacy field names
 
 For the `Message.Parts` JSON tag (`"chunks"` in v1, `"parts"` in v2), add a two-pass unmarshal in `Load`:
 
-```go
+````go
 func (s *JSONFileStateStore) Load(_ context.Context, runID string) (core.State, error) {
     s.mu.Lock()
     defer s.mu.Unlock()
@@ -1042,7 +1049,7 @@ func migrateFromV1(s *core.State) {
     // ReasoningStyle JSON tag "thinking_kind" is also preserved — only
     // the value is translated above.
 }
-```
+````
 
 Then in `Load` (before returning), call `migrateFromV1(&st)`. Add a `version` JSON field for future migrations; v1 = absent, v2 = `2`.
 
@@ -1063,6 +1070,7 @@ git commit -m "refactor(filestore): rename FileStateStore→JSONFileStateStore, 
 ### Task 3: `planning/` package
 
 **Files:**
+
 - Modify: `planning/react.go`, `planning/planner_executor.go`, `planning/executor_critic.go`, `planning/reflexion.go`, `planning/router.go`, `planning/cot_singleshot.go`, `planning/helpers.go`
 - Modify: `planning/planning_test.go`
 
@@ -1390,6 +1398,7 @@ func startsWithPassed(s string) bool {
 - [ ] **Step 8: Update `planning/planning_test.go`**
 
 Mechanically rename:
+
 - `core.NewStep` → `core.NewDecide`
 - `core.THINK_REACT` → `core.REASON_REACT`
 - `core.THINK_PLANNER_EXECUTOR` → `core.REASON_PLAN_THEN_RUN`
@@ -1436,6 +1445,7 @@ git commit -m "refactor(planning): rename rules to plain English (ThinkThenAct, 
 ### Task 4: `perception/` package
 
 **Files:**
+
 - Modify: `perception/source.go`, `perception/normalize.go`, `perception/perception_test.go`
 
 - [ ] **Step 1: Rename in `perception/source.go`**
@@ -1542,6 +1552,7 @@ func (n *ToMessage) Apply(p core.Observation) core.Message {
 - [ ] **Step 3: Update `perception/perception_test.go`**
 
 Mechanically rename:
+
 - `Source` → `ObservationSource`
 - `Multi` → `FanIn`
 - `NormalizeFunc` → `ToMessageFunc`
@@ -1571,6 +1582,7 @@ git commit -m "refactor(perception): rename Source→ObservationSource, Multi→
 ### Task 5: `action/` package — verify (no symbol renames, just adjust type references)
 
 **Files:**
+
 - Modify: `action/tool.go`, `action/registry.go`, `action/schema.go`, `action/sandbox.go`, `action/approval_policy.go`
 - Modify: `action/action_test.go`, `action/schema_test.go`, `action/sandbox_test.go`, `action/approval_policy_test.go`
 
@@ -1579,6 +1591,7 @@ git commit -m "refactor(perception): rename Source→ObservationSource, Multi→
 The `action/` package keeps its symbols (`TypedTool`, `Registry`, `ToolSource`, `Sandbox`, `Verdict`, `Policy`, `DefaultApprovalPolicy`, `SchemaFor*`, `ValidateArgs`, `SchemaError`, `marshalArgs`). Only the types they reference change.
 
 In every `.go` file in `action/`:
+
 - `core.ToolSchema` → `core.ToolSpec`
 - `core.ToolResult` (keep)
 - `core.ToolCall` (keep)
@@ -1608,6 +1621,7 @@ git commit -m "refactor(action): update type references after core rename (ToolS
 ### Task 6: `memory/` package
 
 **Files:**
+
 - Modify: `memory/window.go`, `memory/compactor.go`, `memory/memory_test.go`
 - Modify: `memory/checkpoint/checkpointer.go`, `memory/checkpoint/checkpoint_test.go` (if present)
 - Modify: `memory/filestore/filestore.go` (filestore rename, with migration shim already in Task 2)
@@ -1616,6 +1630,7 @@ git commit -m "refactor(action): update type references after core rename (ToolS
 - [ ] **Step 1: Update `memory/window.go` and `memory/compactor.go`**
 
 `Window`, `TokenCounter`, `CharHeuristicCounter`, `Compactor`, `HeadlineCompactor` keep their names. Only:
+
 - `core.Message.Chunks` field reference → `Parts`
 - `core.CHUNK_KIND_TEXT` → `core.PART_KIND_PLAIN_TEXT`
 
@@ -1683,6 +1698,7 @@ func (r *Recoverer) Recover(ctx context.Context, runID string) (RecoveredRun, er
 - [ ] **Step 3: Rename filestore types**
 
 In `memory/filestore/filestore.go`:
+
 - `FileStateStore` → `JSONFileStateStore`; `NewFileStateStore` → `NewJSONFileStateStore`
 - `FileWAL` → `JSONLFileLog`; `NewFileWAL` → `NewJSONLFileLog`; `Append`/`Replay`/`Truncate` keep names (the `Replay` is renamed in interface to `Read` — but the file's helper method is allowed to be called `Replay` if it's defined as a separate concrete type, OR rename it to `Read`).
 
@@ -1691,6 +1707,7 @@ Decision: rename `FileWAL.Replay` → `JSONLFileLog.Read` to match the interface
 - [ ] **Step 4: Update tests**
 
 In all `memory/` test files:
+
 - `checkpoint.New` → `checkpoint.NewRecoverer`
 - `checkpoint.Checkpointer` → `checkpoint.Recoverer`
 - `checkpoint.RecoverResult` → `checkpoint.RecoveredRun`
@@ -1722,6 +1739,7 @@ git commit -m "refactor(memory): rename Checkpointer→Recoverer, RecoverResult�
 ### Task 7: `runtime/` package
 
 **Files:**
+
 - Modify: `runtime/loop.go`
 - Modify: `runtime/loop_test.go`, `runtime/di_integration_test.go`, `runtime/middleware_integration_test.go`, `runtime/crash_recovery_test.go`
 
@@ -2064,6 +2082,7 @@ Note: the scratch keys `react.last_call_id` and `react.last_result_signature` (l
 - [ ] **Step 2: Update all runtime tests**
 
 Mechanically rename in `runtime/loop_test.go`, `runtime/di_integration_test.go`, `runtime/middleware_integration_test.go`, `runtime/crash_recovery_test.go`:
+
 - `runtime.NewLoop` → `runtime.NewEngine`
 - `runtime.Loop` → `runtime.Engine`
 - `loop.Run` / `loop.Resume` / `loop.SubmitApproval` / `loop.RunWithInput` → `loop.Run` / `loop.Resume` / `loop.SubmitHumanDecision` / `loop.RunWithEvent` (Run and Resume keep names)
@@ -2103,6 +2122,7 @@ git commit -m "refactor(runtime): rename Loop→Engine, NewLoop→NewEngine, Run
 ### Task 8: `middleware/` package
 
 **Files:**
+
 - Modify: `middleware/middleware.go`, `middleware/middleware_test.go`
 - Modify: `middleware/harness/retry.go`, `middleware/harness/budget.go`, `middleware/harness/timeout.go`
 - Modify: `middleware/loopguard/loopguard.go`
@@ -2117,6 +2137,7 @@ git commit -m "refactor(runtime): rename Loop→Engine, NewLoop→NewEngine, Run
 - [ ] **Step 2: Update `middleware/harness/*`**
 
 The `harness/` files keep their types (`Retry`, `RetryConfig`, `RetryableError`, `IsRetryable`, `SimpleRetryable`, `TransientError`, `classifyByString`, `RetryClass*`, `Budget`, `BudgetExceededError`, `Timeout`, `TimeoutConfig`). Only:
+
 - Doc comments: replace `Effect` with `Instruction`, `Input` with `Event`.
 - `core.Effect` → `core.Instruction` in function signatures.
 
@@ -2232,6 +2253,7 @@ func (f *InjectionFilter) Middleware() middleware.Middleware {
 - [ ] **Step 6: Update `middleware/security/approval_gate.go` and `sandbox_mw.go`**
 
 These keep their function names (`ApprovalGate`, `Sandbox`). Update:
+
 - `core.EFFECT_*` → `core.INSTRUCTION_*`
 - `core.Effect` → `core.Instruction`
 - `core.CallToolEffect` → `core.CallToolInstruction`
@@ -2271,15 +2293,17 @@ git commit -m "refactor(middleware): update type references after core rename; r
 ### Task 9: `cli/` package
 
 **Files:**
+
 - Modify: `cli/codec.go`, `cli/codec_test.go`, `cli/envelope.go`
 
 - [ ] **Step 1: Update `cli/envelope.go`**
 
 Mechanical renames in const values:
+
 - `MSG_TYPE_PERCEPT` → `MSG_TYPE_OBSERVATION` (value `"observation"`)
 - `MSG_TYPE_APPROVAL_DECISION` → `MSG_TYPE_HUMAN_DECISION` (value `"human_decision"`)
 - `MSG_TYPE_TOOL_RESULT` (KEEP, value `"tool_result"`)
-- All other MSG_TYPE_* (KEEP)
+- All other MSG*TYPE*\* (KEEP)
 
 Update doc comments referring to `Effect` → `Instruction`, `Input` → `Event`, `Percept` → `Observation`.
 
@@ -2308,11 +2332,13 @@ git commit -m "refactor(cli): rename MSG_TYPE_PERCEPT→MSG_TYPE_OBSERVATION, MS
 ### Task 10: `mcp/` package — verify only
 
 **Files:**
+
 - Modify: `mcp/client.go`, `mcp/client_test.go`
 
 - [ ] **Step 1: Update type references**
 
 `mcp.Client` / `mcp.NewClient` keep names. Only type references change:
+
 - `core.ToolSchema` → `core.ToolSpec`
 - `core.ToolResult` (keep)
 - `core.RiskLevel` (keep)
@@ -2334,6 +2360,7 @@ git commit -m "refactor(mcp): update type references after core rename (ToolSche
 ### Task 11: `internal/testutil/` package
 
 **Files:**
+
 - Modify: `internal/testutil/fake_provider.go`, `internal/testutil/capturing_notifier.go`, `internal/testutil/mem_store.go`
 
 - [ ] **Step 1: Rename `FakeProvider` → `ScriptedProvider`**
@@ -2500,6 +2527,7 @@ git commit -m "refactor(testutil): rename FakeProvider→ScriptedProvider, Captu
 ### Task 12: `provider/*` packages — verify
 
 **Files:**
+
 - Modify: `provider/anthropic/provider.go`, `provider/anthropic/options.go`, `provider/anthropic/provider_test.go`
 - Modify: `provider/google/provider.go`, `provider/google/options.go`, `provider/google/json_helpers.go`, `provider/google/provider_test.go`
 - Modify: `provider/openaicompat/provider.go`, `provider/openaicompat/options.go`, `provider/openaicompat/provider_test.go`
@@ -2507,6 +2535,7 @@ git commit -m "refactor(testutil): rename FakeProvider→ScriptedProvider, Captu
 - [ ] **Step 1: Update type references**
 
 These packages use plain English already. The renames are mechanical type-reference updates:
+
 - `core.ToolSchema` → `core.ToolSpec`
 - `core.Chunk` → `core.Part` (if used)
 - `core.CHUNK_KIND_TEXT` → `core.PART_KIND_PLAIN_TEXT`
@@ -2529,6 +2558,7 @@ git commit -m "refactor(provider): update type references after core rename (Too
 ### Task 13: `sample/logdoctor/`
 
 **Files:**
+
 - Modify: `sample/logdoctor/main.go`, `sample/logdoctor/cmd/*.go`, `sample/logdoctor/core/listener.go`, `sample/logdoctor/core/dedupe.go`, `sample/logdoctor/core/listener_test.go`, `sample/logdoctor/tool/*`
 - Modify: `sample/logdoctor/internal/fake/*`
 
@@ -2639,6 +2669,7 @@ func (b *BurstSuppressor) ShouldEmitForTest(p sdkcore.Observation) bool {
 - [ ] **Step 2: Update `sample/logdoctor/core/listener.go`**
 
 Mechanical renames:
+
 - `core.Percept` → `sdkcore.Observation`
 - `core.Input` → `sdkcore.Event`
 - `.Percepts(` → `.Observations(`
@@ -2647,6 +2678,7 @@ Mechanical renames:
 - [ ] **Step 3: Update `cmd/run.go`, `cmd/resume.go`, `cmd/approve.go`, `cmd/watch.go`, `cmd/list.go`, `cmd/dirs.go`, `cmd/root.go`, `main.go`**
 
 Mechanical renames across the sample:
+
 - `core.NewStep` → `core.NewDecide`
 - `core.THINK_REACT` → `core.REASON_REACT`
 - `core.THINK_PLANNER_EXECUTOR` → `core.REASON_PLAN_THEN_RUN`
@@ -2688,6 +2720,7 @@ In `core/listener_test.go` and any other sample tests, apply the mechanical rena
 - [ ] **Step 6: Run sample tests + E2E**
 
 Run:
+
 ```bash
 cd sample/logdoctor
 go test ./... -count=1 -v
@@ -2708,11 +2741,13 @@ git commit -m "refactor(sample/logdoctor): rename Dedupe→BurstSuppressor, allo
 ### Task 14: `sample/greet-agent/`
 
 **Files:**
+
 - Modify: `sample/greet-agent/main.go`, `sample/greet-agent/cmd/root.go`, `sample/greet-agent/tool/greet.go`
 
 - [ ] **Step 1: Update `sample/greet-agent/cmd/root.go`**
 
 Mechanical renames:
+
 - `core.NewStep` → `core.NewDecide`
 - `core.THINK_REACT` → `core.REASON_REACT`
 - `planning.NewReAct` → `planning.NewThinkThenAct`
@@ -2790,6 +2825,7 @@ The plan preserves the `// M3 ...` and `// M4 ...` references in doc comments. C
 - [ ] **Step 7: Commit (only if any fixup needed)**
 
 If no changes were needed, no commit. Otherwise:
+
 ```bash
 git add .
 git commit -m "chore: post-rename cleanup"
@@ -2806,8 +2842,44 @@ git commit -m "chore: post-rename cleanup"
 **Notable cross-task consistency checks:**
 
 - `State.WorkingMemory` (Go field) ↔ JSON tag `"scratch"` is preserved intentionally in Task 1 (Step 10) and Task 2. The migration shim reads old JSON files under the `"scratch"` key and surfaces them as `WorkingMemory` in Go. The reverse — writing new state — uses the new field name with the old JSON tag, so new and old code agree on the wire shape.
-- `ReasoningStyle` JSON tag remains `"thinking_kind"`. The migration shim maps the *value* (`"react"` → `"think_then_act"`), not the key. This is by design — it minimizes the diff between v1 and v2 JSON for tools that read State.
-- `WAL` (Go interface) is renamed to `WriteAheadLog`, but the field on `runtime.Engine` keeps a short name: `Log` (not `WriteAheadLog`). The interface has a long name (because it's an external type); the field has a short name (because the package qualifier already says "WriteAheadLog"). The plan uses `loop.Log` in the *old* code and `engine.Log` in the *new* code consistently.
+- `ReasoningStyle` JSON tag remains `"thinking_kind"`. The migration shim maps the _value_ (`"react"` → `"think_then_act"`), not the key. This is by design — it minimizes the diff between v1 and v2 JSON for tools that read State.
+- `WAL` (Go interface) is renamed to `WriteAheadLog`, but the field on `runtime.Engine` keeps a short name: `Log` (not `WriteAheadLog`). The interface has a long name (because it's an external type); the field has a short name (because the package qualifier already says "WriteAheadLog"). The plan uses `loop.Log` in the _old_ code and `engine.Log` in the _new_
+  Expected: JSONL sequence `call_model → call_tool(read_log_tail) → call_model → call_tool(notify) → call_model → done`.
+
+- [ ] **Step 5: M2 regression checks**
+
+- Budget guard: confirm `IsBudgetExceeded` still detects `harness.BudgetExceededError`.
+- FileStateStore round-trip: write state, read it back, fields equal.
+- Recoverer: load saved state + replay WAL; check that the rebuilt state matches what was written.
+- loopguard: 5 consecutive CALL_TOOL with the same fingerprint triggers REQUEST_APPROVAL with `Reason: "loop_detected"`.
+- logdoctor run + resume CLI: produce a state, then `logdoctor resume --run-id <id>` reproduces the same final state.
+
+- [ ] **Step 6: M3 / M4 compile-time checks**
+
+The plan preserves the `// M3 ...` and `// M4 ...` references in doc comments. Confirm `go build ./...` in `middleware/security/`, `provider/anthropic/`, `provider/google/`, `provider/openaicompat/`, `mcp/` all pass.
+
+- [ ] **Step 7: Commit (only if any fixup needed)**
+
+If no changes were needed, no commit. Otherwise:
+
+```bash
+git add .
+git commit -m "chore: post-rename cleanup"
+```
+
+---
+
+## Self-review checklist (run before handing off for execution)
+
+1. **Spec coverage:** every symbol in the rename map (above) appears in some task. ✅ Verified.
+2. **Placeholder scan:** no `TODO`/`TBD`/`similar to Task N`/`appropriate` in any step. ✅ Verified — all steps have code blocks.
+3. **Type consistency:** the same symbol is renamed the same way in every task. The canonical map at the top is the single source of truth; tasks reference it.
+
+**Notable cross-task consistency checks:**
+
+- `State.WorkingMemory` (Go field) ↔ JSON tag `"scratch"` is preserved intentionally in Task 1 (Step 10) and Task 2. The migration shim reads old JSON files under the `"scratch"` key and surfaces them as `WorkingMemory` in Go. The reverse — writing new state — uses the new field name with the old JSON tag, so new and old code agree on the wire shape.
+- `ReasoningStyle` JSON tag remains `"thinking_kind"`. The migration shim maps the _value_ (`"react"` → `"think_then_act"`), not the key. This is by design — it minimizes the diff between v1 and v2 JSON for tools that read State.
+- `WAL` (Go interface) is renamed to `WriteAheadLog`, but the field on `runtime.Engine` keeps a short name: `Log` (not `WriteAheadLog`). The interface has a long name (because it's an external type); the field has a short name (because the package qualifier already says "WriteAheadLog"). The plan uses `loop.Log` in the _old_ code and `engine.Log` in the _new_ code consistently.
 - `runtime.Loop` is renamed to `runtime.Engine`. The constructor is `NewEngine`. Variable names in the codebase change from `loop` to `engine` — but this is a local convention; pick `engine` to match the new type. The plan uses `engine` in the new files; consumers may continue to use `loop` as a local variable if they prefer (Go doesn't care), but the type is `*runtime.Engine`.
 - `runtime.DefaultMiddleware` keeps its name — it has no academic jargon in it.
 - `core.Source` is renamed to `core.ObservationSource`. The interface in `perception/` (the real one) is also renamed `ObservationSource`. The plan keeps these aligned; the comment in `core/input.go` notes that the core interface is a stub mirroring the perception one.
